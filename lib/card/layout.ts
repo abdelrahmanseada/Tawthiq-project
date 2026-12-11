@@ -27,18 +27,18 @@ export const CARD_COLORS = {
 export type CardFont = "display" | "body" | "mono";
 
 export const FRONT = {
-  name: { x: 8.02, baseline: 11.415, w: 52, minPt: 5.5, maxPt: 8, maxLines: 2, lineHeightFactor: 1.14, trackingEm: -0.05 },
-  title: { x: 8.12, baseline: 13.919, w: 52, minPt: 3.6, maxPt: 5.3, maxLines: 2, lineHeightFactor: 1.16, trackingEm: -0.05 },
-  accent: { x: 8.489, y: 16.295, w: 11.776, h: 0.462 },
-  qr: { x: 63.6, y: 32, w: 18, h: 18, quietModules: 0, minModuleMm: 0.28 },
-  code: { x: 8.45, baseline: 47.492, w: 40, pt: 5.2, minPt: 3.8, trackingEm: 0.2, lineHeightFactor: 1.2 },
+  name: { x: 4.2, baseline: 6.75, w: 60, minPt: 7, maxPt: 10.4, maxLines: 2, lineHeightFactor: 1.14, trackingEm: -0.02 },
+  title: { x: 4.2, baseline: 10.3, w: 60, minPt: 5, maxPt: 6.9, maxLines: 2, lineHeightFactor: 1.16, trackingEm: -0.01 },
+  accent: { x: 4.2, y: 13.75, w: 17, h: 0.55 },
+  qr: { x: 67.6, y: 36, w: 14, h: 14, quietModules: 0, minModuleMm: 0.28 },
+  code: { x: 4, baseline: 47, w: 40, pt: 10.2, minPt: 6, trackingEm: 0.14, lineHeightFactor: 1.2 },
 } as const;
 
 export const BACK = {
-  brand: { x: 5.55, baseline: 48.65, w: 34, minPt: 7, maxPt: 14.3, trackingEm: 0 },
-claim: { x: 41.8, baseline: 48.6, w: 27.5, pt: 5, trackingEm: 0.02 },
-slash: { x1: 70.1, y1: 48.95, x2: 71.0, y2: 47.2, thickness: 0.15 },
-established: { x: 72.1, baseline: 48.6, w: 9.5, pt: 4.2, trackingEm: 0.04 },
+  brand: { x: 4, baseline: 9.5, w: 40, minPt: 9, maxPt: 18, trackingEm: 0 },
+  claim: { x: 4, baseline: 48.75, w: 54.5, pt: 9.2, trackingEm: 0.02 },
+  slash: { x1: 59.5, y1: 49.7, x2: 61.4, y2: 46.2, thickness: 0.25 },
+  established: { x: 62.7, baseline: 48.75, w: 18.9, pt: 9.2, trackingEm: 0.02 },
   testBand: { x: 0, y: 51, w: CARD_WIDTH_MM, h: 3 },
 } as const;
 
@@ -283,7 +283,7 @@ export function layoutCard(input: CardTextInput): CardLayout {
     codeFit.lines,
   );
 
-  // ── Back: wordmark bottom-left, claim and ESTD. line bottom-right. ────────
+  // ── Back: wordmark top-left, claim and ESTD. line along the bottom. ────────
   const brandFit = fitText(upper(input.companyName), BACK.brand.w, 1, BACK.brand.maxPt, BACK.brand.minPt, "display", BACK.brand.trackingEm);
   const brandBlock = block(
     input.companyName,
