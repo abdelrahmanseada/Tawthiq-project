@@ -53,7 +53,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ token: 
         <VerifyBrandHeader company={null} />
         <section className="mx-auto max-w-xl px-4 py-16 text-center">
           <div className="verify-panel p-8">
-            <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#b45309] text-white">
+            <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[var(--verify-warning)] text-white">
               <CalendarClock className="h-8 w-8" aria-hidden="true" />
             </span>
             <h1 className="verify-display mt-5 text-2xl font-semibold text-white">{t("rateLimitedTitle")}</h1>
@@ -91,16 +91,16 @@ export default async function VerifyPage({ params }: { params: Promise<{ token: 
           : t("invalidBody");
   const stateTone =
     result.state === "valid"
-      ? "border-s-[#15803d]"
+      ? "border-s-[var(--verify-success)]"
       : result.state === "expired"
-        ? "border-s-[#b45309]"
-        : "border-s-[#a12b2b]";
+        ? "border-s-[var(--verify-warning)]"
+        : "border-s-[var(--verify-accent)]";
   const iconTone =
     result.state === "valid"
-      ? "bg-[#15803d] text-white"
+      ? "bg-[var(--verify-success)] text-white"
       : result.state === "expired"
-        ? "bg-[#b45309] text-white"
-        : "bg-[#8f0015] text-white";
+        ? "bg-[var(--verify-warning)] text-white"
+        : "bg-[var(--verify-danger)] text-white";
 
   return (
     <main className="verify-shell min-h-screen">
@@ -129,7 +129,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ token: 
               <h2 className="verify-display mt-2 text-2xl font-semibold uppercase leading-tight tracking-[0.01em] text-white sm:text-3xl">
                 {result.employee.full_name}
               </h2>
-              <span className="mt-3 block h-[3px] w-12 bg-[#a12b2b]" aria-hidden="true" />
+              <span className="mt-3 block h-[3px] w-12 bg-[var(--verify-accent)]" aria-hidden="true" />
 
               <dl className="mt-5 grid gap-4 sm:grid-cols-2">
                 {result.employee.job_title ? (

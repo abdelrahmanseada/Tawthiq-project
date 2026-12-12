@@ -36,7 +36,7 @@ export default async function ReportProblemPage({
         <div className="verify-panel p-5 sm:p-7">
           <h1 className="verify-display text-2xl font-semibold tracking-tight text-white">{t("reportTitle")}</h1>
           <p className="verify-body mt-2 text-sm leading-relaxed text-white/70">{t("reportSubtitle")}</p>
-          <span className="mt-4 block h-[3px] w-12 bg-[#a12b2b]" aria-hidden="true" />
+          <span className="mt-4 block h-[3px] w-12 bg-[var(--verify-accent)]" aria-hidden="true" />
 
           {query.ok === "1" ? (
             <div
@@ -70,7 +70,7 @@ export default async function ReportProblemPage({
               className="input min-h-32"
             />
             <div className="flex flex-wrap gap-2">
-              <button type="submit" className="btn bg-[#8f0015] text-white hover:bg-[#a12b2b]">
+              <button type="submit" className="btn bg-[var(--verify-danger)] text-white hover:bg-[var(--verify-accent)]">
                 {t("reportSubmit")}
               </button>
               <Link href={backHref} className="btn verify-button">

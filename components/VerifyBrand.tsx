@@ -21,7 +21,7 @@ export function VerifyBrandHeader({
         <div className="flex min-w-0 items-center">
           <span className="min-w-0">
             <span className="verify-wordmark block truncate text-lg text-white">{name}</span>
-            <span className="mt-1.5 block h-[2px] w-9 bg-[#a12b2b]" aria-hidden="true" />
+            <span className="mt-1.5 block h-[2px] w-9 bg-[var(--verify-accent)]" aria-hidden="true" />
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-4">
@@ -53,7 +53,7 @@ export function VerifyBrandFooter({ company }: { company: PublicCompany | null }
         <span className="verify-wordmark text-sm text-white/85">{name}</span>
         <p className="verify-body flex flex-wrap items-center justify-center gap-2 text-[10px] tracking-[0.18em] text-white/60">
           <span>{BACK_TEXT.claim}</span>
-          <span className="text-[#a12b2b]" aria-hidden="true">
+          <span className="text-[var(--verify-accent)]" aria-hidden="true">
             /
           </span>
           <span>{BACK_TEXT.established}</span>
