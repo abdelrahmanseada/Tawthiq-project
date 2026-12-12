@@ -47,6 +47,12 @@ const envSchema = z.object({
 
   REDIS_URL: z.string().optional().default(""),
   BULLMQ_ENABLED: booleanish,
+  SMTP_HOST: z.string().min(1).optional(),
+  SMTP_PORT: z.coerce.number().int().positive().max(65535).default(587),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  SMTP_FROM: z.string().email().optional(),
+  SMTP_SECURE: booleanish,
   CRON_SECRET: z.string().min(16),
   TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(1),
   /** none: no proxy headers are trusted. proxy: trust X-Forwarded-For/X-Real-IP. cloudflare: trust CF-Connecting-IP. */
@@ -62,6 +68,18 @@ const envSchema = z.object({
   SEED_COMPANY_EMAIL: z.string().optional().default("hr@example.com"),
   SEED_SUPERADMIN_EMAIL: z.string().optional().default("admin@example.com"),
   SEED_SUPERADMIN_PASSWORD: z.string().optional().default("ChangeMe!2026"),
+}).superRefine((value, ctx) => {
+  const anySmtp = value.SMTP_HOST || value.SMTP_USER || value.SMTP_PASS || value.SMTP_FROM;
+  if (!anySmtp) return;
+  if (!value.SMTP_HOST) {
+    ctx.addIssue({ code: "custom", path: ["SMTP_HOST"], message: "SMTP_HOST is required when SMTP is configured" });
+  }
+  if (!value.SMTP_FROM) {
+    ctx.addIssue({ code: "custom", path: ["SMTP_FROM"], message: "SMTP_FROM is required when SMTP is configured" });
+  }
+  if (value.SMTP_USER && !value.SMTP_PASS) {
+    ctx.addIssue({ code: "custom", path: ["SMTP_PASS"], message: "SMTP_PASS is required when SMTP_USER is set" });
+  }
 });
 
 export type Env = z.infer<typeof envSchema>;
