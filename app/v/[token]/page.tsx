@@ -5,7 +5,7 @@ import { getTranslations } from "next-intl/server";
 import { BadgeCheck, CalendarClock, ShieldX, TriangleAlert } from "lucide-react";
 import { VerifyBrandFooter, VerifyBrandHeader } from "@/components/VerifyBrand";
 import { CARD_BRAND_NAME } from "@/lib/brand";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime, timeZoneCity } from "@/lib/format";
 import { getIpHash, sanitizeUserAgent } from "@/lib/http";
 import { checkVerifyRateLimit } from "@/lib/security/rate-limit";
 import { verifyPublicToken, type VerificationView } from "@/lib/services/verification";
@@ -40,7 +40,6 @@ export default async function VerifyPage({ params }: { params: Promise<{ token: 
     getTranslations("common"),
     headers(),
   ]);
-  const nonce = headerStore.get("x-nonce") ?? "";
   const ipHash = getIpHash(headerStore);
   const userAgent = sanitizeUserAgent(headerStore.get("user-agent"));
   const requestHost = headerStore.get("x-forwarded-host") ?? headerStore.get("host");
@@ -72,6 +71,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ token: 
   const company = result.company;
   const brandName = company?.name ?? CARD_BRAND_NAME;
   const timeZone = company?.time_zone ?? DEFAULT_TIME_ZONE;
+  const city = timeZoneCity(timeZone);
   const valid = result.state === "valid";
   const title =
     result.state === "valid"
@@ -155,11 +155,8 @@ export default async function VerifyPage({ params }: { params: Promise<{ token: 
               </dl>
 
               <div className="checked-pulse verify-inset mt-6 px-4 py-3">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">
-                  {t("checkedNowLabel")}
-                </p>
-                <p className="verify-mono mt-1 text-sm font-semibold text-white" data-live-clock>
-                  {formatDateTime(now, "en", timeZone)}
+                <p className="verify-mono text-sm font-semibold text-white">
+                  {t("verifiedAt", { datetime: formatDateTime(now, "en", timeZone), city })}
                 </p>
                 <p className="mt-1 text-[11px] text-white/50">{t("freshnessHint")}</p>
               </div>
@@ -167,9 +164,8 @@ export default async function VerifyPage({ params }: { params: Promise<{ token: 
           </div>
         ) : (
           <div className="verify-panel mt-5 p-5 sm:p-7">
-            <p className={LABEL}>{t("checkedNowLabel")}</p>
-            <p className="verify-mono mt-1 text-sm font-semibold text-white" data-live-clock>
-              {formatDateTime(now, "en", timeZone)}
+            <p className="verify-mono text-sm font-semibold text-white">
+              {t("verifiedAt", { datetime: formatDateTime(now, "en", timeZone), city })}
             </p>
             <p className="mt-2 text-sm leading-relaxed text-white/70">{t("footerNote")}</p>
           </div>
@@ -184,12 +180,6 @@ export default async function VerifyPage({ params }: { params: Promise<{ token: 
 
       <VerifyBrandFooter company={company} />
 
-      <script
-        nonce={nonce}
-        dangerouslySetInnerHTML={{
-          __html: `(()=>{const el=document.querySelector('[data-live-clock]');if(!el)return;const fmt=new Intl.DateTimeFormat(${JSON.stringify('en-GB')},{timeZone:${JSON.stringify(timeZone)},dateStyle:'medium',timeStyle:'medium'});const tick=()=>{el.textContent=fmt.format(new Date())};tick();setInterval(tick,1000)})()`,
-        }}
-      />
       <span className="sr-only">{tc("securityNote")}</span>
     </main>
   );

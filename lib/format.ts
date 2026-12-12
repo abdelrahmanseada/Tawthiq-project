@@ -38,6 +38,12 @@ export function formatDateTime(value: Date | string, _locale: Locale = "en", tim
   return `${day}, ${time}`;
 }
 
+/** City label from an IANA time zone: "Africa/Cairo" -> "Cairo". */
+export function timeZoneCity(timeZone = TIME_ZONE): string {
+  const segment = timeZone.split("/").pop() ?? timeZone;
+  return segment.replace(/_/g, " ");
+}
+
 export function formatTime(value: Date | string, _locale: Locale = "en", timeZone = TIME_ZONE): string {
   const date = toDate(value);
   if (Number.isNaN(date.getTime())) return "—";

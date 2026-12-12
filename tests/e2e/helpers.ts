@@ -19,6 +19,11 @@ export function newCardToken(): string {
   return Buffer.from(crypto.randomUUID().replace(/-/g, "")).toString("base64url").slice(0, 32);
 }
 
+/** Accept the in-app ConfirmForm dialog that guards destructive actions. */
+export async function confirmInApp(page: Page): Promise<void> {
+  await page.getByRole("dialog").getByRole("button", { name: "Confirm" }).click();
+}
+
 async function ensureCompany() {
   const existing = await prisma.company.findUnique({ where: { slug: "bremer" } });
   if (existing) {

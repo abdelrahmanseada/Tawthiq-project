@@ -12,6 +12,7 @@ import {
   prisma,
   sha256,
   uniqueSuffix,
+  confirmInApp,
   type E2eAdmin,
 } from "./helpers";
 
@@ -93,6 +94,12 @@ test("verify page shows valid, revoked and unknown card states without leaking e
   await page.goto(`/v/${token}`);
   await expect(page.getByRole("heading", { name: /Verified employee of/ })).toBeVisible();
   await expect(page.getByText(fullName)).toBeVisible();
+  const verifiedAt = page.getByText(/^Verified at .+, .+ time$/);
+  await expect(verifiedAt).toBeVisible();
+  const serverTime = await verifiedAt.textContent();
+  await page.waitForTimeout(1_500);
+  await expect(verifiedAt).toHaveText(serverTime!);
+  await expect(page.locator("[data-live-clock]")).toHaveCount(0);
 
   const apiResponse = await page.request.get(`/api/verify/${token}`);
   expect(apiResponse.ok()).toBe(true);
@@ -101,8 +108,8 @@ test("verify page shows valid, revoked and unknown card states without leaking e
   expect(apiBody.employee?.full_name).toBe(fullName);
 
   await page.goto(`/employees/${employeeId}`);
-  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Revoke card" }).click();
+  await confirmInApp(page);
   await page.waitForURL(/revoked=1/);
   const revokedCard = await prisma.card.findUniqueOrThrow({ where: { id: knownCard.id } });
   expect(revokedCard.status).toBe("REVOKED");
@@ -163,8 +170,8 @@ test("bulk import reports row errors, completes in the background and can be rol
   const imported = await prisma.employee.findFirst({ where: { employee_code: validCode } });
   expect(imported).toBeTruthy();
 
-  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Roll back batch" }).click();
+  await confirmInApp(page);
   await expect(page.getByText("Import rolled back.")).toBeVisible();
 
   const rolledBack = await prisma.employee.findFirst({ where: { employee_code: validCode } });

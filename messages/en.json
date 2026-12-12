@@ -741,7 +741,7 @@
     "invalidTitle": "Card not valid",
     "invalidBody": "This card could not be verified. Contact the company through its official channels.",
     "validUntil": "Valid until",
-    "checkedNow": "Checked now: {datetime}",
+    "verifiedAt": "Verified at {datetime}, {city} time",
     "freshnessHint": "This page is generated live from company records.",
     "reportProblem": "Report a problem",
     "poweredBy": "Verified by {brand}",
@@ -763,7 +763,6 @@
     "expiredHeading": "This card has expired",
     "cancelledHeading": "This card has been cancelled",
     "validHeading": "Verified employee of {company}",
-    "checkedNowLabel": "Checked now",
     "pageTitle": "Card verification"
   },
   "statuses": {

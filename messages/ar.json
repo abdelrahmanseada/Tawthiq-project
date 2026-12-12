@@ -688,7 +688,7 @@
     "invalidTitle": "البطاقة غير صالحة",
     "invalidBody": "تعذّر التحقق من هذه البطاقة. تواصل مع الشركة عبر قنواتها الرسمية.",
     "validUntil": "صالحة حتى",
-    "checkedNow": "تم التحقق الآن: {datetime}",
+    "verifiedAt": "تم التحقق في {datetime}، بتوقيت {city}",
     "freshnessHint": "تُنشأ هذه الصفحة مباشرة من سجلات الشركة.",
     "reportProblem": "الإبلاغ عن مشكلة",
     "poweredBy": "مدعوم بـ {brand}",
@@ -710,7 +710,7 @@
     "expiredHeading": "انتهت صلاحية هذه البطاقة",
     "cancelledHeading": "أُلغيت هذه البطاقة",
     "validHeading": "موظف موثّق في {company}",
-    "checkedNowLabel": "تم التحقق الآن",
+
     "pageTitle": "التحقق من البطاقة"
   },
   "statuses": {
