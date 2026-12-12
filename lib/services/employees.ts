@@ -6,7 +6,7 @@ import { normalizeUnicode } from "@/lib/text";
 import { createPhotoToken, newId } from "@/lib/security/crypto";
 import { removeStorageFile, storageKey, writeStorageFile } from "@/lib/storage";
 import { addDays, parseIsoDateOnly } from "@/lib/format";
-import type { EmployeeInput, EmployeeListQuery } from "@/lib/validation/schemas";
+import type { EmployeeInput, EmployeeListQuery, EmployeeSelectionQuery } from "@/lib/validation/schemas";
 import {
   cardExpiryFromInput,
   getActiveCard,
@@ -85,9 +85,8 @@ function toCardSummary(card: Card | undefined): EmployeeCardSummary | null {
   };
 }
 
-export async function listEmployees(companyId: string, query: EmployeeListQuery): Promise<EmployeeListResult> {
-  const pageSize = 20;
-  const where: Prisma.EmployeeWhereInput = {
+function employeeListWhere(companyId: string, query: EmployeeSelectionQuery): Prisma.EmployeeWhereInput {
+  return {
     company_id: companyId,
     ...(query.deleted === "1" ? { deleted_at: { not: null } } : { deleted_at: null }),
     ...(query.status ? { status: query.status } : {}),
@@ -102,6 +101,11 @@ export async function listEmployees(companyId: string, query: EmployeeListQuery)
         }
       : {}),
   };
+}
+
+export async function listEmployees(companyId: string, query: EmployeeListQuery): Promise<EmployeeListResult> {
+  const pageSize = Number(query.per_page);
+  const where = employeeListWhere(companyId, query);
 
   const orderBy: Prisma.EmployeeOrderByWithRelationInput =
     query.sort === "full_name"
@@ -149,6 +153,19 @@ export async function listEmployees(companyId: string, query: EmployeeListQuery)
     pageCount: Math.max(1, Math.ceil(total / pageSize)),
     departments: departmentsRaw.map((row) => row.department).filter((value): value is string => Boolean(value)),
   };
+}
+
+export async function listEmployeeIds(
+  companyId: string,
+  query: EmployeeSelectionQuery,
+  limit: number,
+): Promise<{ ids: string[]; total: number }> {
+  const where = employeeListWhere(companyId, query);
+  const [rows, total] = await Promise.all([
+    prisma.employee.findMany({ where, orderBy: { created_at: "desc" }, take: limit, select: { id: true } }),
+    prisma.employee.count({ where }),
+  ]);
+  return { ids: rows.map((row) => row.id), total };
 }
 
 export async function findEmployee(companyId: string, employeeId: string): Promise<Employee | null> {

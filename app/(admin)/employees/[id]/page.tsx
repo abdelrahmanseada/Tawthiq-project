@@ -208,8 +208,20 @@ export default async function EmployeeDetailPage({
                         </p>
                       </div>
                     </div>
-                    <Badge tone={activeCard.status === "ACTIVE" ? "success" : "danger"}>
-                      {activeCard.status === "ACTIVE" ? ts("cardActive") : ts("cardRevoked")}
+                    <Badge
+                      tone={
+                        activeCard.status === "ACTIVE"
+                          ? employee.status === "ACTIVE"
+                            ? "success"
+                            : "neutral"
+                          : "danger"
+                      }
+                    >
+                      {activeCard.status === "ACTIVE"
+                        ? employee.status === "ACTIVE"
+                          ? ts("cardActive")
+                          : ts("cardInactive")
+                        : ts("cardRevoked")}
                     </Badge>
                   </div>
                 ) : (

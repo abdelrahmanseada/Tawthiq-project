@@ -4,12 +4,23 @@ import sharp from "sharp";
 export const dynamic = "force-dynamic";
 
 function mark(size: number): Buffer {
-  const radius = Math.round(size * 0.22);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 64 64">
-    <rect width="64" height="64" rx="${(radius / size) * 64}" fill="#0F766E"/>
-    <path d="M32 7 51 14v15c0 12.5-8.1 22.2-19 27C21.1 51.2 13 41.5 13 29V14L32 7Z" fill="#115E59"/>
-    <path d="M23 32.5 30 39.5 42 25.5" fill="none" stroke="#ffffff" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
-    <rect x="43" y="12" width="7" height="7" fill="#F59E0B"/>
+  // Same badge mark as components/LogoMark.tsx, cropped to the tile edge for favicons.
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="4 4 56 56">
+    <defs>
+      <linearGradient id="bg" x1="8" y1="6" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+        <stop stop-color="#12857C"/>
+        <stop offset=".55" stop-color="#0F6B63"/>
+        <stop offset="1" stop-color="#0A403C"/>
+      </linearGradient>
+    </defs>
+    <rect x="4" y="4" width="56" height="56" rx="17" fill="url(#bg)"/>
+    <rect x="13" y="15" width="38" height="34" rx="5" fill="#F8FAF9"/>
+    <circle cx="24" cy="27" r="5.2" fill="#0F766E"/>
+    <path d="M17.4 39.2c1.5-4.2 4.1-6 6.6-6s5.1 1.8 6.6 6" fill="#0F766E"/>
+    <rect x="34" y="24" width="11" height="2.8" rx="1.4" fill="#0F766E"/>
+    <rect x="34" y="30" width="8" height="2.8" rx="1.4" fill="#2DD4BF"/>
+    <circle cx="48" cy="46.5" r="9.2" fill="#99F6E4" stroke="#F8FAF9" stroke-width="2.6"/>
+    <path d="M43.5 46.7 46.6 49.7 52.4 43.1" fill="none" stroke="#0B4A45" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
   </svg>`;
   return Buffer.from(svg);
 }

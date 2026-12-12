@@ -74,7 +74,14 @@ export async function exportEmployees(
       employee.job_title ?? "",
       translate(locale, `statuses.employee${employee.status === "ACTIVE" ? "Active" : employee.status === "SUSPENDED" ? "Suspended" : "Terminated"}`),
       card
-        ? translate(locale, card.status === "ACTIVE" ? "statuses.cardActive" : "statuses.cardRevoked")
+        ? translate(
+            locale,
+            card.status !== "ACTIVE"
+              ? "statuses.cardRevoked"
+              : employee.status === "ACTIVE"
+                ? "statuses.cardActive"
+                : "statuses.cardInactive",
+          )
         : translate(locale, "common.none"),
       card ? formatDate(card.expires_at, locale) : "",
       formatDate(employee.created_at, locale),

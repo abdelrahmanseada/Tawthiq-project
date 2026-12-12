@@ -14,6 +14,7 @@ export interface CardPickerRow {
   full_name: string;
   department: string | null;
   job_title: string | null;
+  status: "ACTIVE" | "SUSPENDED" | "TERMINATED";
   card: {
     status: string;
     expires_at: Date;
@@ -182,8 +183,20 @@ export function CardsSelector({
                     <td className="td hidden sm:table-cell">
                       <div className="flex flex-wrap gap-1.5">
                         {row.card ? (
-                          <Badge tone={row.card.status === "ACTIVE" ? "success" : "danger"}>
-                            {row.card.status === "ACTIVE" ? ts("cardActive") : ts("cardRevoked")}
+                          <Badge
+                            tone={
+                              row.card.status === "ACTIVE"
+                                ? row.status === "ACTIVE"
+                                  ? "success"
+                                  : "neutral"
+                                : "danger"
+                            }
+                          >
+                            {row.card.status === "ACTIVE"
+                              ? row.status === "ACTIVE"
+                                ? ts("cardActive")
+                                : ts("cardInactive")
+                              : ts("cardRevoked")}
                           </Badge>
                         ) : (
                           <Badge tone="neutral">{t("noCard")}</Badge>

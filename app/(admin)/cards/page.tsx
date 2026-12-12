@@ -123,7 +123,7 @@ export default async function CardsPage({
 
       <Pagination
         basePath="/cards"
-        query={{ q: query.q }}
+        query={{ q: query.q, per_page: query.per_page }}
         page={data.page}
         pageCount={data.pageCount}
         labels={{ previous: tc("previous"), next: tc("next"), pageOf: tp("pageOf", { page: data.page, pages: data.pageCount }) }}

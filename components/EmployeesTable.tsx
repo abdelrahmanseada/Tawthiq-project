@@ -1,12 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { ChevronDown, IdCard, Rows3 } from "lucide-react";
 import { Badge, EmptyState, cn } from "@/components/ui";
-import { bulkSuspendEmployeesAction } from "@/app/(admin)/employees/bulk-actions";
+import { ConfirmForm } from "@/components/ConfirmForm";
+import { bulkSetEmployeeStatusAction, selectMatchingEmployeeIdsAction } from "@/app/(admin)/employees/bulk-actions";
+import { BULK_EMPLOYEE_LIMIT } from "@/lib/config";
 import type { EmployeeListItem } from "@/lib/services/employees";
+import type { EmployeeSelectionQuery } from "@/lib/validation/schemas";
 import type { Locale } from "@/lib/locale";
 import { formatDate } from "@/lib/format";
 
@@ -15,22 +18,33 @@ export function EmployeesTable({
   canWrite,
   locale,
   printingAllowed,
+  total,
+  selectionQuery,
 }: {
   rows: EmployeeListItem[];
   canWrite: boolean;
   locale: Locale;
   printingAllowed: boolean;
+  total: number;
+  selectionQuery: EmployeeSelectionQuery;
 }) {
   const t = useTranslations("employees");
   const tc = useTranslations("common");
   const ts = useTranslations("statuses");
   const [selected, setSelected] = useState<string[]>([]);
   const [compact, setCompact] = useState(false);
+  const [selectingAll, startSelectingAll] = useTransition();
 
-  const allSelected = rows.length > 0 && selected.length === rows.length;
+  const allSelected = rows.length > 0 && rows.every((row) => selected.includes(row.id));
+  const tooManySelected = selected.length > BULK_EMPLOYEE_LIMIT;
   const toggleAll = () => setSelected(allSelected ? [] : rows.map((row) => row.id));
   const toggle = (id: string) =>
     setSelected((current) => (current.includes(id) ? current.filter((value) => value !== id) : [...current, id]));
+  const selectAllMatching = () =>
+    startSelectingAll(async () => {
+      const { ids } = await selectMatchingEmployeeIdsAction(selectionQuery);
+      setSelected((current) => Array.from(new Set([...current, ...ids])));
+    });
 
   if (rows.length === 0) {
     return <EmptyState title={t("noEmployees")} description={t("emptyHint")} />;
@@ -41,6 +55,9 @@ export function EmployeesTable({
       {canWrite ? (
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <p className="text-sm font-medium text-muted">{t("bulkSelected", { count: selected.length })}</p>
+          {tooManySelected ? (
+            <p className="text-xs font-semibold text-danger">{t("bulkLimit", { count: BULK_EMPLOYEE_LIMIT })}</p>
+          ) : null}
           <form action="/cards" method="get" className="contents">
             {selected.map((id) => (
               <input key={id} type="hidden" name="ids" value={id} />
@@ -50,19 +67,58 @@ export function EmployeesTable({
               {t("bulkPrint")}
             </button>
           </form>
-          <form
-            action={bulkSuspendEmployeesAction} className="contents"
-            onSubmit={(event) => {
-              if (!window.confirm(t("bulkConfirmSuspend"))) event.preventDefault();
-            }}
+          <ConfirmForm
+            action={bulkSetEmployeeStatusAction}
+            message={t("bulkConfirmActivate")}
+            className="contents"
           >
+            <input type="hidden" name="status" value="ACTIVE" />
             {selected.map((id) => (
               <input key={id} type="hidden" name="ids" value={id} />
             ))}
-            <button type="submit" className="btn btn-secondary btn-sm" disabled={selected.length === 0}>
+            <button type="submit" className="btn btn-secondary btn-sm" disabled={selected.length === 0 || tooManySelected}>
+              {t("bulkActivate")}
+            </button>
+          </ConfirmForm>
+          <ConfirmForm
+            action={bulkSetEmployeeStatusAction}
+            message={t("bulkConfirmSuspend")}
+            className="contents"
+          >
+            <input type="hidden" name="status" value="SUSPENDED" />
+            {selected.map((id) => (
+              <input key={id} type="hidden" name="ids" value={id} />
+            ))}
+            <button type="submit" className="btn btn-secondary btn-sm" disabled={selected.length === 0 || tooManySelected}>
               {t("bulkSuspend")}
             </button>
-          </form>
+          </ConfirmForm>
+          <ConfirmForm
+            action={bulkSetEmployeeStatusAction}
+            message={t("bulkConfirmTerminate")}
+            className="contents"
+          >
+            <input type="hidden" name="status" value="TERMINATED" />
+            {selected.map((id) => (
+              <input key={id} type="hidden" name="ids" value={id} />
+            ))}
+            <button type="submit" className="btn btn-danger btn-sm" disabled={selected.length === 0 || tooManySelected}>
+              {t("bulkTerminate")}
+            </button>
+          </ConfirmForm>
+          {total > rows.length ? (
+            <button
+              type="button" className="btn btn-secondary btn-sm"
+              onClick={selectAllMatching}
+              disabled={selectingAll}
+            >
+              {selectingAll
+                ? t("bulkSelecting")
+                : total > BULK_EMPLOYEE_LIMIT
+                  ? t("bulkSelectFirst", { count: BULK_EMPLOYEE_LIMIT, total })
+                  : t("bulkSelectAll", { count: total })}
+            </button>
+          ) : null}
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSelected([])} disabled={selected.length === 0}>
             {t("bulkClear")}
           </button>
@@ -104,8 +160,9 @@ export function EmployeesTable({
           </thead>
           <tbody className="divide-y divide-border bg-card">
             {rows.map((row) => {
+              const cardInactive = row.status !== "ACTIVE";
               const expiringSoon =
-                row.card?.status === "ACTIVE" && row.card.expires_at.getTime() - Date.now() < 30 * 86400000;
+                row.card?.status === "ACTIVE" && !cardInactive && row.card.expires_at.getTime() - Date.now() < 30 * 86400000;
               return (
                 <tr key={row.id} className={cn("hover:bg-surface", compact ? "[&>td]:py-1.5" : "[&>td]:py-3")}>
                   {canWrite ? (
@@ -154,8 +211,12 @@ export function EmployeesTable({
                   <td className="td hidden lg:table-cell">
                     {row.card ? (
                       <div className="flex flex-col gap-1">
-                        <Badge tone={row.card.status === "ACTIVE" ? "success" : "danger"}>
-                          {row.card.status === "ACTIVE" ? ts("cardActive") : ts("cardRevoked")}
+                        <Badge tone={row.card.status === "ACTIVE" ? (cardInactive ? "neutral" : "success") : "danger"}>
+                          {row.card.status === "ACTIVE"
+                            ? cardInactive
+                              ? ts("cardInactive")
+                              : ts("cardActive")
+                            : ts("cardRevoked")}
                         </Badge>
                         <span className={cn("text-xs", expiringSoon ? "font-semibold text-warning" : "text-muted")}>
                           {t("validUntil")}: {formatDate(row.card.expires_at, locale)}
@@ -182,7 +243,7 @@ export function EmployeesTable({
                             {t("editEmployee")}
                           </Link>
                         ) : null}
-                        {row.card?.status === "ACTIVE" ? (
+                        {row.card?.status === "ACTIVE" && row.status === "ACTIVE" ? (
                           printingAllowed && row.card.has_token ? (
                             <a
                               href={`/api/admin/cards/${row.card.id}/pdf`} className="block rounded-control px-3 py-2 text-sm hover:bg-surface"

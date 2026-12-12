@@ -10,5 +10,10 @@ export const DEFAULT_LOCALE: EnabledLocale = "en";
 export const DEFAULT_TIME_ZONE = "Africa/Cairo";
 export const ALLOWED_SCRIPTS = "latin" as const;
 
+/** Employee list page sizes offered by the UI. */
+export const EMPLOYEE_PAGE_SIZES = ["20", "50", "100"] as const;
+/** Maximum employees a single bulk action may touch. */
+export const BULK_EMPLOYEE_LIMIT = 100;
+
 /** Latin letters (including accents), digits, spaces and the documented punctuation. */
 export const LATIN_TEXT_PATTERN = /^[\p{Script=Latin}\p{N}\s.,'\-&/()#]+$/u;

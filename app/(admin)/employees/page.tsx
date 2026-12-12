@@ -6,6 +6,7 @@ import { EmptyState, PageHeader, Pagination, SectionCard } from "@/components/ui
 import { EmployeesTable } from "@/components/EmployeesTable";
 import { can } from "@/lib/auth/rbac";
 import { requirePermission } from "@/lib/auth/session";
+import { EMPLOYEE_PAGE_SIZES } from "@/lib/config";
 import { env } from "@/lib/env";
 import { formatNumber } from "@/lib/format";
 import type { Locale } from "@/lib/locale";
@@ -46,6 +47,26 @@ export default async function EmployeesPage({
   if (query.q) exportQuery.set("q", query.q);
   if (query.status) exportQuery.set("status", query.status);
   if (query.department) exportQuery.set("department", query.department);
+
+  const listHref = (overrides: Record<string, string> = {}) => {
+    const values = {
+      q: query.q,
+      status: query.status,
+      department: query.department,
+      deleted: query.deleted,
+      photo: query.photo,
+      per_page: query.per_page,
+      ...overrides,
+    };
+    const params = new URLSearchParams();
+    if (values.q) params.set("q", values.q);
+    if (values.status) params.set("status", values.status);
+    if (values.department) params.set("department", values.department);
+    if (values.deleted === "1") params.set("deleted", "1");
+    if (values.photo === "missing") params.set("photo", "missing");
+    if (values.per_page !== "20") params.set("per_page", values.per_page);
+    return `/employees?${params.toString()}`;
+  };
 
   return (
     <div>
@@ -133,14 +154,30 @@ export default async function EmployeesPage({
             </Link>
           </div>
           {query.deleted === "1" ? <input type="hidden" name="deleted" value="1" /> : null}
+          {query.per_page !== "20" ? <input type="hidden" name="per_page" value={query.per_page} /> : null}
         </form>
-        <div className="mt-3 flex flex-wrap items-center gap-4 border-t border-border pt-3 text-sm text-muted">
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-3 text-sm text-muted">
           <span>
             {tc("showing")} {formatNumber(data.rows.length, locale)} {tc("of")} {formatNumber(data.total, locale)}{" "}
             {tc("results")}
           </span>
+          <span className="flex items-center gap-1.5">
+            {t("rowsPerPage")}
+            {EMPLOYEE_PAGE_SIZES.map((size) => (
+              <Link
+                key={size}
+                href={listHref({ per_page: size })}
+                aria-current={query.per_page === size ? "true" : undefined}
+                className={`rounded px-1.5 py-0.5 ${
+                  query.per_page === size ? "bg-brand-tint font-semibold text-brand" : "hover:text-ink"
+                }`}
+              >
+                {size}
+              </Link>
+            ))}
+          </span>
           <Link
-            href={`/employees?${new URLSearchParams({ ...(query.q ? { q: query.q } : {}), deleted: query.deleted === "1" ? "0" : "1" }).toString()}`} className="link ms-auto text-sm"
+            href={listHref({ deleted: query.deleted === "1" ? "0" : "1" })} className="link ms-auto text-sm"
           >
             {query.deleted === "1" ? t("backToList") : t("viewDeleted")}
           </Link>
@@ -162,7 +199,20 @@ export default async function EmployeesPage({
           />
         </SectionCard>
       ) : (
-        <EmployeesTable rows={rows} canWrite={canWrite} locale={locale} printingAllowed={printingAllowed} />
+        <EmployeesTable
+          rows={rows}
+          canWrite={canWrite}
+          locale={locale}
+          printingAllowed={printingAllowed}
+          total={data.total}
+          selectionQuery={{
+            q: query.q,
+            status: query.status,
+            department: query.department,
+            deleted: query.deleted,
+            photo: query.photo,
+          }}
+        />
       )}
 
       <Pagination
@@ -172,6 +222,7 @@ export default async function EmployeesPage({
           status: query.status,
           department: query.department,
           deleted: query.deleted,
+          per_page: query.per_page,
         }}
         page={data.page}
         pageCount={data.pageCount}

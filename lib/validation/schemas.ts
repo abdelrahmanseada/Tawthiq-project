@@ -3,7 +3,7 @@ import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, checkPasswordPolicy } from "@
 import { validateVerifyBaseUrl } from "@/lib/qr";
 import { env } from "@/lib/env";
 import { ValidationError } from "@/lib/http";
-import { LATIN_TEXT_PATTERN } from "@/lib/config";
+import { BULK_EMPLOYEE_LIMIT, EMPLOYEE_PAGE_SIZES, LATIN_TEXT_PATTERN } from "@/lib/config";
 import { isValidTimeZone } from "@/lib/timezone";
 
 const latinText = (min: number, max: number) =>
@@ -144,8 +144,10 @@ export const recoveryCodeSchema = z.object({
 });
 
 export const bulkEmployeeIdsSchema = z.object({
-  ids: z.array(z.string().uuid()).min(1, "no_selection").max(100, "too_many_selected"),
+  ids: z.array(z.string().uuid()).min(1, "no_selection").max(BULK_EMPLOYEE_LIMIT, "too_many_selected"),
 });
+
+export const bulkEmployeeStatusSchema = z.enum(["ACTIVE", "SUSPENDED", "TERMINATED"]);
 
 export const employeeExportQuerySchema = z.object({
   format: z.enum(["csv", "xlsx"]).default("csv"),
@@ -188,6 +190,7 @@ export const employeeListQuerySchema = z.object({
   status: z.union([employeeStatusSchema, z.literal("")]).optional().default(""),
   department: z.string().trim().max(120).optional().default(""),
   page: z.coerce.number().int().min(1).max(100_000).optional().default(1),
+  per_page: z.enum(EMPLOYEE_PAGE_SIZES).optional().default("20"),
   sort: z.enum(["created_at", "full_name", "employee_code", "status"]).optional().default("created_at"),
   dir: z.enum(["asc", "desc"]).optional().default("desc"),
   deleted: z.enum(["0", "1"]).optional().default("0"),
@@ -195,6 +198,17 @@ export const employeeListQuerySchema = z.object({
 });
 
 export type EmployeeListQuery = z.infer<typeof employeeListQuerySchema>;
+
+/** Filters that identify every row matching the current employee list view. */
+export const employeeSelectionQuerySchema = employeeListQuerySchema.pick({
+  q: true,
+  status: true,
+  department: true,
+  deleted: true,
+  photo: true,
+});
+
+export type EmployeeSelectionQuery = z.infer<typeof employeeSelectionQuerySchema>;
 
 export const scanLogQuerySchema = z.object({
   result: z
