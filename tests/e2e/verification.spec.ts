@@ -92,7 +92,9 @@ test("verify page shows valid, revoked and unknown card states without leaking e
   });
 
   await page.goto(`/v/${token}`);
-  await expect(page.getByRole("heading", { name: /Verified employee of/ })).toBeVisible();
+  const validBanner = page.getByRole("status");
+  await expect(validBanner.getByRole("heading", { name: /Verified employee of/ })).toBeVisible();
+  await expect(validBanner.locator("svg")).toHaveCount(1);
   await expect(page.getByText(fullName)).toBeVisible();
   const verifiedAt = page.getByText(/^Verified at .+, .+ time$/);
   await expect(verifiedAt).toBeVisible();
@@ -115,7 +117,9 @@ test("verify page shows valid, revoked and unknown card states without leaking e
   expect(revokedCard.status).toBe("REVOKED");
 
   await page.goto(`/v/${token}`);
-  await expect(page.getByRole("heading", { name: /cancelled/i })).toBeVisible();
+  const cancelledBanner = page.getByRole("status");
+  await expect(cancelledBanner.getByRole("heading", { name: /cancelled/i })).toBeVisible();
+  await expect(cancelledBanner.locator("svg")).toHaveCount(1);
   await expect(page.getByText(fullName)).toHaveCount(0);
 
   const unknownToken = "B".repeat(32);
