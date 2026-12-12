@@ -198,6 +198,8 @@ const AUDIT_ACTIONS = new Set([
   "auth.login_blocked",
   "auth.recovery_failed",
   "auth.recovery_used",
+  "auth.password_reset",
+  "auth.password_reset_requested",
   "auth.logout",
   "admin.password_changed",
   "admin.created",

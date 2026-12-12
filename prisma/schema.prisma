@@ -111,11 +111,12 @@ model AdminUser {
   created_at           DateTime  @default(now())
   updated_at           DateTime  @updatedAt
 
-  company        Company?       @relation(fields: [company_id], references: [id], onDelete: Restrict)
-  import_batches ImportBatch[]
-  audit_logs     AuditLog[]
-  recovery_codes RecoveryCode[]
-  sessions       UserSession[]
+  company                Company?             @relation(fields: [company_id], references: [id], onDelete: Restrict)
+  import_batches         ImportBatch[]
+  audit_logs             AuditLog[]
+  recovery_codes         RecoveryCode[]
+  sessions               UserSession[]
+  password_reset_tokens  PasswordResetToken[]
 
   @@index([company_id])
   @@index([role])
@@ -275,6 +276,21 @@ model RecoveryCode {
   admin AdminUser @relation(fields: [admin_id], references: [id], onDelete: Cascade)
 
   @@index([admin_id, used_at])
+}
+
+// Single-use password reset tokens. Only the SHA-256 hash is stored.
+model PasswordResetToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  admin_id   String    @db.Uuid
+  token_hash String    @unique @db.VarChar(64)
+  expires_at DateTime
+  used_at    DateTime?
+  created_at DateTime  @default(now())
+
+  admin AdminUser @relation(fields: [admin_id], references: [id], onDelete: Cascade)
+
+  @@index([admin_id, used_at])
+  @@index([expires_at])
 }
 
 // Server-side registry of JWT sessions so admins can list and revoke sessions.

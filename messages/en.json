@@ -796,6 +796,8 @@
         "login_blocked": "Blocked sign-in",
         "recovery_failed": "Failed a recovery code",
         "recovery_used": "Signed in with a recovery code",
+        "password_reset": "Reset password with an e-mail link",
+        "password_reset_requested": "Requested a password reset",
         "logout": "Signed out",
         "session_revoked": "Session revoked"
       },

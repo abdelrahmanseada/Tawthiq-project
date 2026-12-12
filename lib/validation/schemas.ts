@@ -75,6 +75,21 @@ export const changePasswordSchema = z
     path: ["new_password"],
   });
 
+export const forgotPasswordSchema = z.object({
+  email: emailSchema,
+});
+
+export const resetPasswordSchema = z
+  .object({
+    token: z.string().trim().min(1, "required").max(128),
+    new_password: newPasswordSchema,
+    confirm_password: z.string().min(1, "required").max(PASSWORD_MAX_LENGTH),
+  })
+  .refine((data) => data.new_password === data.confirm_password, {
+    message: "password_mismatch",
+    path: ["confirm_password"],
+  });
+
 export const employeeStatusSchema = z.enum(["ACTIVE", "SUSPENDED", "TERMINATED"]);
 
 const isoDateSchema = z
