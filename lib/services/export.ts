@@ -217,6 +217,7 @@ const AUDIT_ACTIONS = new Set([
   "import.completed",
   "import.failed",
   "import.rolled_back",
+  "import.deleted",
 ]);
 
 const AUDIT_ENTITIES = new Set(["AdminUser", "Company", "Employee", "Card", "ImportBatch", "System"]);

@@ -448,7 +448,28 @@
     "started": "Import started. This page updates automatically.",
     "templateDownload": "Template downloaded.",
     "downloadTemplateError": "The template could not be generated.",
-    "uploadAndPreview": "Upload and preview"
+    "uploadAndPreview": "Upload and preview",
+    "selectAll": "Select all",
+    "selectBatch": "Select {name}",
+    "selectedCount": "{count} selected",
+    "deleteBatch": "Delete",
+    "deleteSelected": "Delete selected",
+    "clearHistory": "Clear history",
+    "confirmDeleteTitle": "Delete import batch",
+    "confirmDeleteBody": "Delete \"{name}\" from import history? Employees and cards created from it will not be deleted.",
+    "confirmPendingTitle": "Delete pending import",
+    "confirmCompletedNote": "Deleting this record will not delete the imported employees or cards, but you will no longer be able to roll back this import.",
+    "confirmPendingBody": "This import is still pending and has not been confirmed. Deleting it will discard the uploaded preview. Continue?",
+    "confirmBulkTitle": "Delete selected import batches",
+    "confirmBulkBody": "{count, plural, one {Delete # selected import batch from history? Employees and cards created from it will not be deleted.} other {Delete # selected import batches from history? Employees and cards created from it will not be deleted.}}",
+    "confirmClearTitle": "Clear import history",
+    "confirmClearBody": "{count, plural, one {This will delete # import batch from history. Employees and cards created from it will not be deleted.} other {This will delete # import batches from history. Employees and cards created from them will not be deleted.}}",
+    "confirmBulkPendingWarning": "{count, plural, one {# selected batch is still pending and has not been confirmed. Deleting it will discard its uploaded preview.} other {# selected batches are still pending and have not been confirmed. Deleting them will discard their uploaded previews.}}",
+    "deleting": "Deleting…",
+    "deleteSuccess": "{count, plural, one {Deleted # import batch.} other {Deleted # import batches.}}",
+    "deleteNothingDone": "No import batches were deleted.",
+    "deleteFailed": "Could not delete the import batch. Please try again.",
+    "deleteForbidden": "You do not have permission to delete import batches."
   },
   "logs": {
     "scanTitle": "Scan log",
@@ -803,7 +824,8 @@
         "started": "Started import",
         "completed": "Completed import",
         "failed": "Import failed",
-        "rolled_back": "Rolled back import"
+        "rolled_back": "Rolled back import",
+        "deleted": "Deleted import"
       }
     },
     "entities": {

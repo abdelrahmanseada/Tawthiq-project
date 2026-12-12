@@ -183,6 +183,99 @@ describe.skipIf(!hasDatabase)("bulk import integration", () => {
     }
   });
 
+  it("deletes batches regardless of age or status while preserving employees/cards", async () => {
+    const { previewImport, processImportBatch, deleteImportBatch, deleteImportBatches } =
+      await import("@/lib/services/imports");
+    const { storageFileExists, storageKey } = await import("@/lib/storage");
+
+    const actor = { id: adminId, companyId, role: "ADMIN" as const, ip: null };
+
+    // 1. Recent DONE batch (single delete works without age restriction and preserves employee/card)
+    const recentBook = await buildWorkbook([{ employee_code: "DEL-001", full_name: "Recent Employee" }]);
+    const recentPreview = await previewImport({
+      companyId,
+      adminId,
+      filename: "recent-done.xlsx",
+      spreadsheet: recentBook,
+      ip: null,
+    });
+    await prisma.importBatch.update({
+      where: { id: recentPreview.batch.id },
+      data: { status: "PROCESSING", duplicate_strategy: "SKIP" },
+    });
+    await processImportBatch(recentPreview.batch.id);
+
+    const recentDeleteResult = await deleteImportBatch(recentPreview.batch.id, actor);
+    expect(recentDeleteResult).toEqual({ deleted: 1, skippedNotFound: 0 });
+    expect(await prisma.importBatch.findUnique({ where: { id: recentPreview.batch.id } })).toBeNull();
+
+    const preservedRecent = await prisma.employee.findFirstOrThrow({
+      where: { company_id: companyId, employee_code: "DEL-001" },
+      include: { cards: true },
+    });
+    expect(preservedRecent.batch_id).toBeNull();
+    expect(preservedRecent.cards[0]?.import_batch_id).toBeNull();
+
+    // 2. DONE batch with error report (deletes batch + files, preserves employee & card via SetNull)
+    const oldBook = await buildWorkbook([
+      { employee_code: "DEL-002", full_name: "Old Employee" },
+      { employee_code: "DEL-003", full_name: "" },
+    ]);
+    const oldPreview = await previewImport({
+      companyId,
+      adminId,
+      filename: "old-done.xlsx",
+      spreadsheet: oldBook,
+      ip: null,
+    });
+    await prisma.importBatch.update({
+      where: { id: oldPreview.batch.id },
+      data: { status: "PROCESSING", duplicate_strategy: "SKIP" },
+    });
+    await processImportBatch(oldPreview.batch.id);
+    const doneBatch = await prisma.importBatch.findUniqueOrThrow({ where: { id: oldPreview.batch.id } });
+
+    expect(await storageFileExists(storageKey("imports", companyId, doneBatch.id, "preview.json.enc"))).toBe(true);
+    expect(doneBatch.error_report_path).toBeTruthy();
+    expect(await storageFileExists(doneBatch.error_report_path!)).toBe(true);
+
+    // 3. Pending batch (deletable)
+    const pendingBook = await buildWorkbook([{ employee_code: "DEL-004", full_name: "Pending Employee" }]);
+    const pendingPreview = await previewImport({
+      companyId,
+      adminId,
+      filename: "pending.xlsx",
+      spreadsheet: pendingBook,
+      ip: null,
+    });
+
+    const bulkResult = await deleteImportBatches(
+      [doneBatch.id, pendingPreview.batch.id, batchId],
+      actor,
+    );
+    expect(bulkResult).toEqual({ deleted: 3, skippedNotFound: 0 });
+
+    expect(await prisma.importBatch.findUnique({ where: { id: doneBatch.id } })).toBeNull();
+    expect(await prisma.importBatch.findUnique({ where: { id: pendingPreview.batch.id } })).toBeNull();
+    expect(await prisma.importBatch.findUnique({ where: { id: batchId } })).toBeNull();
+
+    expect(await storageFileExists(storageKey("imports", companyId, doneBatch.id, "preview.json.enc"))).toBe(false);
+    expect(await storageFileExists(doneBatch.error_report_path!)).toBe(false);
+    expect(await storageFileExists(storageKey("imports", companyId, pendingPreview.batch.id, "preview.json.enc"))).toBe(false);
+
+    const preservedEmployee = await prisma.employee.findFirstOrThrow({
+      where: { company_id: companyId, employee_code: "DEL-002" },
+      include: { cards: true },
+    });
+    expect(preservedEmployee.batch_id).toBeNull();
+    expect(preservedEmployee.cards[0]?.import_batch_id).toBeNull();
+
+    const deleteAudits = await prisma.auditLog.findMany({
+      where: { company_id: companyId, action: "import.deleted" },
+    });
+    expect(deleteAudits).toHaveLength(4);
+  }, 180_000);
+
   // Type helper to keep the Prisma namespace import used for linting.
   const _typeCheck: Prisma.EmployeeCreateInput | null = null;
   void _typeCheck;

@@ -14,6 +14,7 @@ import {
   prepareCard,
 } from "@/lib/services/cards";
 import { writeAuditLog } from "@/lib/audit";
+import { assertCan, type Role } from "@/lib/auth/rbac";
 import { buildErrorReport, type ImportErrorReportRow } from "@/lib/excel/report";
 import { enqueueImport } from "@/lib/queue/import-queue";
 
@@ -419,7 +420,10 @@ export async function processImportBatch(batchId: string): Promise<void> {
   }
 }
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function getImportBatchForAdmin(batchId: string, adminId: string) {
+  if (!UUID_PATTERN.test(batchId)) return null;
   return prisma.importBatch.findFirst({ where: { id: batchId, admin_id: adminId } });
 }
 
@@ -512,5 +516,118 @@ export async function getErrorReport(batchId: string, adminId: string): Promise<
   if (!(await storageFileExists(batch.error_report_path))) return null;
   return readStorageFile(batch.error_report_path);
 }
+
+export interface ImportBatchActor {
+  id: string;
+  companyId: string;
+  role: Role;
+  ip?: string | null;
+}
+
+export interface DeleteImportBatchesResult {
+  deleted: number;
+  skippedNotFound: number;
+}
+
+async function removeBatchStorageFiles(batch: {
+  id: string;
+  company_id: string;
+  error_report_path: string | null;
+}): Promise<void> {
+  const keys = [previewKey(batch.company_id, batch.id)];
+  if (batch.error_report_path) keys.push(batch.error_report_path);
+  for (const key of keys) {
+    try {
+      await removeStorageFile(key);
+    } catch {
+      // Missing or invalid storage keys must not fail batch deletion.
+    }
+  }
+}
+
+/**
+ * Hard-delete one or more import batches inside a transaction while preserving
+ * employees and cards (via `onDelete: SetNull`).
+ */
+export async function deleteImportBatches(
+  ids: string[],
+  actor: ImportBatchActor,
+): Promise<DeleteImportBatchesResult> {
+  assertCan(actor.role, "imports.manage");
+
+  const uniqueIds = Array.from(new Set(ids));
+  if (uniqueIds.length === 0) {
+    return { deleted: 0, skippedNotFound: 0 };
+  }
+
+  const validIds = uniqueIds.filter((id) => UUID_PATTERN.test(id));
+
+  const { deletable, skippedNotFound } = await prisma.$transaction(async (tx) => {
+    const found =
+      validIds.length > 0
+        ? await tx.importBatch.findMany({
+            where: { id: { in: validIds }, company_id: actor.companyId },
+            select: {
+              id: true,
+              company_id: true,
+              filename: true,
+              status: true,
+              total_rows: true,
+              error_report_path: true,
+            },
+          })
+        : [];
+
+    if (found.length > 0) {
+      await tx.importBatch.deleteMany({
+        where: {
+          id: { in: found.map((batch) => batch.id) },
+          company_id: actor.companyId,
+        },
+      });
+    }
+
+    return {
+      deletable: found,
+      skippedNotFound: uniqueIds.length - found.length,
+    };
+  });
+
+  if (deletable.length > 0) {
+    const deletedAt = new Date();
+    await Promise.all(
+      deletable.map(async (batch) => {
+        await removeBatchStorageFiles(batch);
+        await writeAuditLog({
+          adminId: actor.id,
+          companyId: actor.companyId,
+          action: "import.deleted",
+          entity: "ImportBatch",
+          entityId: batch.id,
+          metadata: {
+            filename: batch.filename,
+            status: batch.status,
+            total_rows: batch.total_rows,
+            deleted_at: deletedAt.toISOString(),
+          },
+          ip: actor.ip ?? null,
+        });
+      }),
+    );
+  }
+
+  return {
+    deleted: deletable.length,
+    skippedNotFound,
+  };
+}
+
+export async function deleteImportBatch(
+  id: string,
+  actor: ImportBatchActor,
+): Promise<DeleteImportBatchesResult> {
+  return deleteImportBatches([id], actor);
+}
+
 
 

@@ -175,6 +175,14 @@ export const importConfirmSchema = z.object({
   strategy: duplicateStrategySchema,
 });
 
+export const deleteImportBatchSchema = z.object({
+  id: z.string().uuid(),
+});
+
+export const deleteImportBatchesSchema = z.object({
+  ids: z.array(z.string().uuid()).min(1, "no_selection").max(500, "too_many_selected"),
+});
+
 export const employeeListQuerySchema = z.object({
   q: z.string().trim().max(120).optional().default(""),
   status: z.union([employeeStatusSchema, z.literal("")]).optional().default(""),
