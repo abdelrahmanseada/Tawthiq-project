@@ -287,3 +287,10 @@ export const IMPORT_PREVIEW_LIMIT = relaxedTestLimits ? 1_000 : 10;
 export const IMPORT_PREVIEW_WINDOW_SECONDS = 60 * 60;
 export const IMPORT_CONFIRM_LIMIT = 20;
 export const IMPORT_CONFIRM_WINDOW_SECONDS = 60 * 60;
+
+export const PASSWORD_RESET_IP_LIMIT = relaxedTestLimits ? 1_000 : 5;
+export const PASSWORD_RESET_IP_WINDOW_SECONDS = 60 * 60;
+export const PASSWORD_RESET_EMAIL_LIMIT = relaxedTestLimits ? 1_000 : 3;
+export const PASSWORD_RESET_EMAIL_WINDOW_SECONDS = 60 * 60;
+export const PASSWORD_RESET_SUBMIT_IP_LIMIT = relaxedTestLimits ? 1_000 : 20;
+export const PASSWORD_RESET_SUBMIT_IP_WINDOW_SECONDS = 10 * 60;

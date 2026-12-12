@@ -174,7 +174,22 @@
     "setupKeyCopied": "Setup key copied",
     "recoveryCodesPlaceholderHint": "Store these codes offline. Each can be used once.",
     "copy": "Copy",
-    "saving": "Saving…"
+    "saving": "Saving…",
+    "forgotPassword": "Forgot your password?",
+    "forgotTitle": "Reset your password",
+    "forgotSubtitle": "Enter your account e-mail and we will send a reset link if it exists.",
+    "forgotInvalidEmail": "Enter a valid e-mail address.",
+    "sendResetLink": "Send reset link",
+    "sendingResetLink": "Sending…",
+    "resetLinkSent": "If an account exists for that address, a reset link has been sent. The link expires in 30 minutes.",
+    "resetTitle": "Set a new password",
+    "resetSubtitle": "Your reset link is valid for 30 minutes.",
+    "resetSubmit": "Update password",
+    "resetSubmitting": "Saving…",
+    "resetInvalidTitle": "This reset link is not valid",
+    "resetInvalidBody": "The link is invalid, expired or already used. Request a new one.",
+    "resetSuccess": "Your password has been reset. Sign in with the new password.",
+    "requestNewLink": "Request a new link"
   },
   "dashboard": {
     "title": "Dashboard",

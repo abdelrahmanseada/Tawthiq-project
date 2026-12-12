@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import { useTranslations } from "next-intl";
 import { startLoginAction, type LoginState } from "./actions";
@@ -50,6 +51,12 @@ export function LoginForm() {
       <SubmitButton className="btn btn-primary w-full" pendingText={t("signingIn")}>
         {t("signIn")}
       </SubmitButton>
+
+      <p className="text-center text-sm">
+        <Link className="underline underline-offset-2" href="/forgot-password">
+          {t("forgotPassword")}
+        </Link>
+      </p>
     </form>
   );
 }
