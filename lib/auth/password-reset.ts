@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { prisma } from "@/lib/db";
 import { hashPassword } from "@/lib/security/password";
 import { writeAuditLog } from "@/lib/audit";
+import { sendSecurityNotice } from "@/lib/email/notifications";
 
 /** Reset links live for 30 minutes and are single-use. */
 export const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
@@ -89,7 +90,7 @@ export async function resetPasswordWithToken(
       where: { token_hash: tokenHash },
       select: { admin_id: true },
     });
-    await tx.adminUser.update({
+    const admin = await tx.adminUser.update({
       where: { id: record.admin_id },
       data: {
         password_hash: passwordHash,
@@ -97,6 +98,7 @@ export async function resetPasswordWithToken(
         failed_logins: 0,
         locked_until: null,
       },
+      select: { id: true, name: true, email: true },
     });
     await tx.userSession.updateMany({
       where: { admin_id: record.admin_id, revoked_at: null },
@@ -106,17 +108,18 @@ export async function resetPasswordWithToken(
       where: { admin_id: record.admin_id, used_at: null },
       data: { used_at: now },
     });
-    return record.admin_id;
+    return admin;
   });
 
   if (!result) return "used";
 
   await writeAuditLog({
-    adminId: result,
+    adminId: result.id,
     action: "auth.password_reset",
     entity: "AdminUser",
-    entityId: result,
+    entityId: result.id,
     ip: options.ip ?? null,
   });
+  await sendSecurityNotice({ name: result.name, email: result.email }, "password_changed");
   return "ok";
 }

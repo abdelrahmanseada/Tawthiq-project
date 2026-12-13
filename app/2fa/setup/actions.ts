@@ -9,6 +9,7 @@ import { generateRecoveryCodes } from "@/lib/services/recovery";
 import { RECOVERY_CODES_COOKIE } from "@/lib/auth/constants";
 import { writeAuditLog } from "@/lib/audit";
 import { getClientIp } from "@/lib/http";
+import { sendSecurityNotice } from "@/lib/email/notifications";
 
 export async function enableTwoFactorAction(formData: FormData): Promise<void> {
   const admin = await getCurrentAdmin();
@@ -20,6 +21,7 @@ export async function enableTwoFactorAction(formData: FormData): Promise<void> {
     redirect("/2fa/setup?error=code");
   }
   await prisma.adminUser.update({ where: { id: admin.id }, data: { totp_enabled: true } });
+  await sendSecurityNotice({ name: record.name, email: record.email }, "two_factor_enabled");
   const codes = await generateRecoveryCodes(admin.id);
   const store = await cookies();
   store.set({

@@ -19,6 +19,7 @@ import { burnPasswordVerification, verifyPassword } from "@/lib/security/passwor
 import { getClientIp } from "@/lib/http";
 import { env } from "@/lib/env";
 import { writeAuditLog } from "@/lib/audit";
+import { sendSecurityNotice } from "@/lib/email/notifications";
 import { formValue, loginSchema } from "@/lib/validation/schemas";
 
 export interface LoginState {
@@ -138,6 +139,9 @@ export async function startLoginAction(_previous: LoginState | undefined, formDa
       metadata: { reason: "bad_password", failed: failedLogins },
       ip,
     });
+    if (lockedUntil) {
+      await sendSecurityNotice({ name: admin.name, email: admin.email }, "account_locked");
+    }
     return { error: lockedUntil ? "account_locked" : "invalid_credentials", email };
   }
 

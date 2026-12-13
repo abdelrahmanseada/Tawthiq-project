@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { prisma } from "@/lib/db";
 import { hashPassword, verifyPassword } from "@/lib/security/password";
 import { writeAuditLog } from "@/lib/audit";
+import { sendSecurityNotice } from "@/lib/email/notifications";
 
 const CODE_COUNT = 10;
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -63,7 +64,7 @@ export async function resetAdminTwoFactor(
 ): Promise<void> {
   const target = await prisma.adminUser.findFirst({
     where: { id: targetAdminId, company_id: companyId },
-    select: { id: true, email: true },
+    select: { id: true, name: true, email: true },
   });
   if (!target) throw new Error("Administrator not found");
 
@@ -87,4 +88,5 @@ export async function resetAdminTwoFactor(
     metadata: { email: target.email },
     ip,
   });
+  await sendSecurityNotice({ name: target.name, email: target.email }, "two_factor_reset");
 }

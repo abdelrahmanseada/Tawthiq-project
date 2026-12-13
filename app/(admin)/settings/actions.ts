@@ -10,6 +10,9 @@ import { env } from "@/lib/env";
 import { companySettingsSchema, formValue, parseInput } from "@/lib/validation/schemas";
 import { validateVerifyBaseUrl } from "@/lib/qr";
 import { DEFAULT_PRIMARY_COLOR, DEFAULT_SECONDARY_COLOR } from "@/lib/colors";
+import { PRODUCT_NAME } from "@/lib/brand";
+import { isEmailConfigured, sendMail } from "@/lib/email/mailer";
+import { renderEmail } from "@/lib/email/templates";
 import {
   CompanySettingsError,
   DomainChangeRequiresConfirmationError,
@@ -145,4 +148,21 @@ export async function testVerifyUrlAction(url: string): Promise<{ ok: boolean; d
   } catch {
     return { ok: false, detail: "unreachable" };
   }
+}
+
+/** Owner-only: send a test message to the signed-in administrator's address. */
+export async function sendTestEmailAction(): Promise<void> {
+  const admin = await requireActionPermission("settings.manage");
+  if (!isEmailConfigured()) redirect("/settings?email=not_configured");
+
+  const content = renderEmail({
+    heading: `Test e-mail from ${PRODUCT_NAME}`,
+    paragraphs: [
+      `This message confirms that ${PRODUCT_NAME} can send e-mail from this server.`,
+      `It was sent to ${admin.email}. Password resets and security notices will arrive at this address.`,
+    ],
+    footer: "No action is needed.",
+  });
+  const result = await sendMail({ to: admin.email, ...content });
+  redirect(`/settings?email=${result.ok ? "sent" : "failed"}`);
 }

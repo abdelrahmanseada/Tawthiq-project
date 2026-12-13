@@ -8,6 +8,7 @@ import { hashPassword, verifyPassword } from "@/lib/security/password";
 import { getClientIp } from "@/lib/http";
 import { writeAuditLog } from "@/lib/audit";
 import { revokeOtherSessions } from "@/lib/auth/session-registry";
+import { sendSecurityNotice } from "@/lib/email/notifications";
 import { changePasswordSchema, formValue } from "@/lib/validation/schemas";
 
 export interface ChangePasswordState {
@@ -57,6 +58,8 @@ export async function changePasswordAction(
     entityId: admin.id,
     ip: getClientIp(await headers()),
   });
+
+  await sendSecurityNotice({ name: record.name, email: record.email }, "password_changed");
 
   const company = admin.companyId ? await prisma.company.findUnique({ where: { id: admin.companyId }, select: { onboarding_completed_at: true } }) : null;
   redirect(admin.role === "SUPER_ADMIN" && company && !company.onboarding_completed_at ? "/onboarding" : "/dashboard");
