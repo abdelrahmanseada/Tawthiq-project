@@ -93,10 +93,10 @@ export default async function DashboardPage({
         <div className="mb-5 rounded-card border border-brand bg-brand-tint p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-sm font-bold text-ink">Finish setting up your workspace</p>
-              <p className="mt-1 text-sm text-muted">Add your profile, verify the QR URL, add employees and print a test card.</p>
+              <p className="text-sm font-bold text-ink">{t("onboardingTitle")}</p>
+              <p className="mt-1 text-sm text-muted">{t("onboardingBody")}</p>
             </div>
-            <Link href="/onboarding" className="btn btn-primary btn-sm">Open setup checklist</Link>
+            <Link href="/onboarding" className="btn btn-primary btn-sm">{t("onboardingAction")}</Link>
           </div>
         </div>
       ) : null}

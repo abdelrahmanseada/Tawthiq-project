@@ -1,7 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { decryptCardToken } from "../../lib/security/crypto";
-import { ensureE2eAdmin, loginAsAdmin, prisma, type E2eAdmin } from "./helpers";
+import { ensureE2eAdmin, ensureE2eVerificationCard, loginAsAdmin, prisma, type E2eAdmin } from "./helpers";
 
 test.use({ reducedMotion: "reduce" });
 
@@ -48,12 +47,13 @@ test("dashboard and employees have no serious or critical axe violations", async
 });
 
 test("verification states have no serious or critical axe violations", async ({ page }) => {
-  const card = await prisma.card.findFirstOrThrow({
-    where: { status: "ACTIVE", token_enc: { not: null }, employee: { status: "ACTIVE", deleted_at: null } },
-  });
-  const token = decryptCardToken(card.token_enc)!;
-  await page.goto(`/v/${token}`);
-  expect(await scan(page)).toEqual([]);
-  await page.goto(`/v/${"B".repeat(32)}`);
-  expect(await scan(page)).toEqual([]);
+  const { cardId, token } = await ensureE2eVerificationCard();
+  try {
+    await page.goto(`/v/${token}`);
+    expect(await scan(page)).toEqual([]);
+    await page.goto(`/v/${"B".repeat(32)}`);
+    expect(await scan(page)).toEqual([]);
+  } finally {
+    await prisma.card.delete({ where: { id: cardId } });
+  }
 });

@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { getTranslations } from "next-intl/server";
 import { requireAdmin } from "@/lib/auth/session";
 import { roleLabel } from "@/lib/auth/rbac";
@@ -82,6 +83,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   const urlCheck = validateVerifyBaseUrl(admin.company.verify_base_url, env.NODE_ENV === "production");
   const invalidDomain = !urlCheck.ok || !urlCheck.productionValid;
+  const defaultCollapsed = (await cookies()).get("evs_sidebar")?.value === "collapsed";
 
   return (
     <AdminShell
@@ -95,6 +97,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       notifications={notificationViews}
       breadcrumbLabels={breadcrumbLabels}
       invalidDomain={invalidDomain}
+      defaultCollapsed={defaultCollapsed}
     >
       {children}
     </AdminShell>

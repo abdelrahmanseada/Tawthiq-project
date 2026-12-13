@@ -29,4 +29,9 @@ describe("light theme only", () => {
     const css = await readFile(path.join(ROOT, "app", "globals.css"), "utf8");
     expect(css).toMatch(/color-scheme:\s*light/);
   });
+
+  it("does not configure a dark-mode strategy", async () => {
+    const config = await readFile(path.join(ROOT, "tailwind.config.ts"), "utf8");
+    expect(config).not.toMatch(/darkMode\s*:/);
+  });
 });

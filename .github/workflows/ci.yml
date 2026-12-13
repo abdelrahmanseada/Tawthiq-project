@@ -18,9 +18,6 @@ env:
   PUBLIC_VERIFY_URL: https://verify.example.com
   DEFAULT_TIME_ZONE: Africa/Cairo
   ALLOWED_SCRIPTS: latin
-  PLATFORM_ADMIN_EMAIL: platform@tawthiq.example
-  PLATFORM_ADMIN_PASSWORD: ChangeMe!2026
-  PLATFORM_ADMIN_NAME: Platform Operator
   TRUSTED_PROXY_HOPS: "1"
   STORAGE_DIR: ./storage/ci
 

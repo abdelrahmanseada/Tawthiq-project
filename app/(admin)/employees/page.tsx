@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Download, Plus, Search, SlidersHorizontal } from "lucide-react";
-import { EmptyState, PageHeader, Pagination, SectionCard } from "@/components/ui";
+import { Alert, EmptyState, PageHeader, Pagination, SectionCard } from "@/components/ui";
 import { EmployeesTable } from "@/components/EmployeesTable";
 import { can } from "@/lib/auth/rbac";
 import { requirePermission } from "@/lib/auth/session";
 import { EMPLOYEE_PAGE_SIZES } from "@/lib/config";
+import { employeeListHref } from "@/lib/employee-list";
 import { env } from "@/lib/env";
 import { formatNumber } from "@/lib/format";
 import type { Locale } from "@/lib/locale";
@@ -38,6 +39,7 @@ export default async function EmployeesPage({
   const parsed = employeeListQuerySchema.safeParse(searchParamsToObject(params));
   const query = parsed.success ? parsed.data : employeeListQuerySchema.parse({});
   const data = await listEmployees(admin.companyId, query);
+  const updatedCount = Number.parseInt(String(params.updated ?? ""), 10);
   const canWrite = can(admin.role, "employees.write");
   const rows = data.rows;
   const urlCheck = validateVerifyBaseUrl(admin.company.verify_base_url, env.NODE_ENV === "production");
@@ -48,25 +50,7 @@ export default async function EmployeesPage({
   if (query.status) exportQuery.set("status", query.status);
   if (query.department) exportQuery.set("department", query.department);
 
-  const listHref = (overrides: Record<string, string> = {}) => {
-    const values = {
-      q: query.q,
-      status: query.status,
-      department: query.department,
-      deleted: query.deleted,
-      photo: query.photo,
-      per_page: query.per_page,
-      ...overrides,
-    };
-    const params = new URLSearchParams();
-    if (values.q) params.set("q", values.q);
-    if (values.status) params.set("status", values.status);
-    if (values.department) params.set("department", values.department);
-    if (values.deleted === "1") params.set("deleted", "1");
-    if (values.photo === "missing") params.set("photo", "missing");
-    if (values.per_page !== "20") params.set("per_page", values.per_page);
-    return `/employees?${params.toString()}`;
-  };
+  const listHref = (overrides: Record<string, string> = {}) => employeeListHref(query, overrides);
 
   return (
     <div>
@@ -102,6 +86,12 @@ export default async function EmployeesPage({
           </>
         }
       />
+
+      {Number.isInteger(updatedCount) && updatedCount >= 0 ? (
+        <div className="mb-4">
+          <Alert tone="success">{t("bulkUpdated", { count: updatedCount })}</Alert>
+        </div>
+      ) : null}
 
       <SectionCard className="mb-4">
         <form action="/employees" method="get" className="grid gap-3 md:grid-cols-12">
@@ -155,6 +145,8 @@ export default async function EmployeesPage({
           </div>
           {query.deleted === "1" ? <input type="hidden" name="deleted" value="1" /> : null}
           {query.per_page !== "20" ? <input type="hidden" name="per_page" value={query.per_page} /> : null}
+          {query.sort !== "created_at" ? <input type="hidden" name="sort" value={query.sort} /> : null}
+          {query.dir !== "desc" ? <input type="hidden" name="dir" value={query.dir} /> : null}
         </form>
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-3 text-sm text-muted">
           <span>
@@ -205,13 +197,7 @@ export default async function EmployeesPage({
           locale={locale}
           printingAllowed={printingAllowed}
           total={data.total}
-          selectionQuery={{
-            q: query.q,
-            status: query.status,
-            department: query.department,
-            deleted: query.deleted,
-            photo: query.photo,
-          }}
+          listParams={query}
         />
       )}
 
@@ -223,6 +209,8 @@ export default async function EmployeesPage({
           department: query.department,
           deleted: query.deleted,
           per_page: query.per_page,
+          sort: query.sort,
+          dir: query.dir,
         }}
         page={data.page}
         pageCount={data.pageCount}

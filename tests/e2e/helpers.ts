@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { hash } from "@node-rs/argon2";
 import { PrismaClient } from "@prisma/client";
 import { expect, type Page } from "@playwright/test";
+import { encryptCardToken } from "../../lib/security/crypto";
 
 export const prisma = new PrismaClient();
 
@@ -33,7 +34,7 @@ async function ensureCompany() {
         name: "Bremer",
         slug: "bremer",
         status: "ACTIVE",
-        max_employees: 100,
+        max_employees: 10000,
         time_zone: "Africa/Cairo",
         verify_base_url: "http://localhost:3010",
         idle_timeout_minutes: 60,
@@ -46,7 +47,7 @@ async function ensureCompany() {
       name: "Bremer",
       slug: "bremer",
       status: "ACTIVE",
-      max_employees: 100,
+      max_employees: 10000,
       time_zone: "Africa/Cairo",
       contact_phone: "+20 100 000 0000",
       contact_email: "e2e@example.com",
@@ -100,6 +101,34 @@ export async function ensureE2eAdmin(): Promise<E2eAdmin> {
   });
 
   return { email, password };
+}
+
+/** Idempotently provision an active employee and card for public verify-page checks. Delete the card after use. */
+export async function ensureE2eVerificationCard(): Promise<{ cardId: string; token: string }> {
+  const company = await ensureCompany();
+  const employee = await prisma.employee.upsert({
+    where: { company_id_employee_code: { company_id: company.id, employee_code: "E2E-VERIFY" } },
+    create: {
+      company_id: company.id,
+      employee_code: "E2E-VERIFY",
+      full_name: "E2E Verify Employee",
+      department: "Operations",
+      status: "ACTIVE",
+    },
+    update: { status: "ACTIVE", deleted_at: null },
+  });
+  const token = newCardToken();
+  const card = await prisma.card.create({
+    data: {
+      employee_id: employee.id,
+      token_hash: sha256(token),
+      token_prefix: token.slice(0, 6),
+      token_enc: encryptCardToken(token),
+      status: "ACTIVE",
+      expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    },
+  });
+  return { cardId: card.id, token };
 }
 
 /** Sign in through the password form (no 2FA). */

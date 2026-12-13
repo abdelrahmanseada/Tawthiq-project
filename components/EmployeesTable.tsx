@@ -3,13 +3,14 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { ChevronDown, IdCard, Rows3 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, IdCard, Rows3 } from "lucide-react";
 import { Badge, EmptyState, cn } from "@/components/ui";
 import { ConfirmForm } from "@/components/ConfirmForm";
 import { bulkSetEmployeeStatusAction, selectMatchingEmployeeIdsAction } from "@/app/(admin)/employees/bulk-actions";
 import { BULK_EMPLOYEE_LIMIT } from "@/lib/config";
 import type { EmployeeListItem } from "@/lib/services/employees";
-import type { EmployeeSelectionQuery } from "@/lib/validation/schemas";
+import type { EmployeeListQuery } from "@/lib/validation/schemas";
+import { employeeListHref, employeeSortHref, type EmployeeSort } from "@/lib/employee-list";
 import type { Locale } from "@/lib/locale";
 import { formatDate } from "@/lib/format";
 
@@ -19,14 +20,14 @@ export function EmployeesTable({
   locale,
   printingAllowed,
   total,
-  selectionQuery,
+  listParams,
 }: {
   rows: EmployeeListItem[];
   canWrite: boolean;
   locale: Locale;
   printingAllowed: boolean;
   total: number;
-  selectionQuery: EmployeeSelectionQuery;
+  listParams: EmployeeListQuery;
 }) {
   const t = useTranslations("employees");
   const tc = useTranslations("common");
@@ -42,9 +43,34 @@ export function EmployeesTable({
     setSelected((current) => (current.includes(id) ? current.filter((value) => value !== id) : [...current, id]));
   const selectAllMatching = () =>
     startSelectingAll(async () => {
-      const { ids } = await selectMatchingEmployeeIdsAction(selectionQuery);
+      const { ids } = await selectMatchingEmployeeIdsAction({
+        q: listParams.q,
+        status: listParams.status,
+        department: listParams.department,
+        deleted: listParams.deleted,
+        photo: listParams.photo,
+      });
       setSelected((current) => Array.from(new Set([...current, ...ids])));
     });
+  const returnTo = employeeListHref(listParams);
+  const sortLink = (field: EmployeeSort, label: string) => (
+    <Link
+      href={employeeSortHref(listParams, field)}
+      className="inline-flex items-center gap-1 hover:text-ink"
+      aria-label={t("sortBy", { column: label })}
+    >
+      {label}
+      {listParams.sort === field ? (
+        listParams.dir === "asc" ? (
+          <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+        ) : (
+          <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+        )
+      ) : null}
+    </Link>
+  );
+  const ariaSort = (field: EmployeeSort) =>
+    listParams.sort === field ? (listParams.dir === "asc" ? "ascending" : "descending") : "none";
 
   if (rows.length === 0) {
     return <EmptyState title={t("noEmployees")} description={t("emptyHint")} />;
@@ -73,6 +99,7 @@ export function EmployeesTable({
             className="contents"
           >
             <input type="hidden" name="status" value="ACTIVE" />
+            <input type="hidden" name="returnTo" value={returnTo} />
             {selected.map((id) => (
               <input key={id} type="hidden" name="ids" value={id} />
             ))}
@@ -86,6 +113,7 @@ export function EmployeesTable({
             className="contents"
           >
             <input type="hidden" name="status" value="SUSPENDED" />
+            <input type="hidden" name="returnTo" value={returnTo} />
             {selected.map((id) => (
               <input key={id} type="hidden" name="ids" value={id} />
             ))}
@@ -99,6 +127,7 @@ export function EmployeesTable({
             className="contents"
           >
             <input type="hidden" name="status" value="TERMINATED" />
+            <input type="hidden" name="returnTo" value={returnTo} />
             {selected.map((id) => (
               <input key={id} type="hidden" name="ids" value={id} />
             ))}
@@ -134,7 +163,7 @@ export function EmployeesTable({
         </div>
       ) : null}
 
-      <div className="table-wrap">
+      <div className="table-wrap hidden md:block">
         <table className="table">
           <thead>
             <tr>
@@ -148,11 +177,13 @@ export function EmployeesTable({
                   />
                 </th>
               ) : null}
-              <th className="th">{t("fullName")}</th>
+              <th className="th" aria-sort={ariaSort("full_name")}>{sortLink("full_name", t("fullName"))}</th>
               <th className="th hidden md:table-cell">{t("department")}</th>
-              <th className="th">{t("statusLabel")}</th>
+              <th className="th" aria-sort={ariaSort("status")}>{sortLink("status", t("statusLabel"))}</th>
               <th className="th hidden lg:table-cell">{t("card")}</th>
-              <th className="th hidden xl:table-cell">{tc("created")}</th>
+              <th className="th hidden xl:table-cell" aria-sort={ariaSort("created_at")}>
+                {sortLink("created_at", tc("created"))}
+              </th>
               <th className="th w-12">
                 <span className="sr-only">{tc("actions")}</span>
               </th>
@@ -265,6 +296,71 @@ export function EmployeesTable({
           </tbody>
         </table>
       </div>
+
+      <ul className="space-y-2 md:hidden">
+        {rows.map((row) => {
+          const cardInactive = row.status !== "ACTIVE";
+          return (
+            <li key={row.id} className="rounded-card border border-border bg-card p-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex min-w-0 items-start gap-2">
+                  {canWrite ? (
+                    <input
+                      type="checkbox"
+                      aria-label={`${tc("select")} ${row.full_name}`}
+                      checked={selected.includes(row.id)}
+                      onChange={() => toggle(row.id)}
+                      className="mt-1 h-4 w-4 rounded border-border text-brand focus:ring-brand"
+                    />
+                  ) : null}
+                  <div className="min-w-0">
+                    <Link href={`/employees/${row.id}`} className="block truncate font-semibold text-ink hover:text-brand">
+                      {row.full_name}
+                    </Link>
+                    <p className="truncate text-xs text-muted" dir="ltr">
+                      {row.employee_code}
+                    </p>
+                  </div>
+                </div>
+                <Badge
+                  tone={row.status === "ACTIVE" ? "success" : row.status === "SUSPENDED" ? "warning" : "danger"}
+                >
+                  {ts(
+                    row.status === "ACTIVE"
+                      ? "employeeActive"
+                      : row.status === "SUSPENDED"
+                        ? "employeeSuspended"
+                        : "employeeTerminated",
+                  )}
+                </Badge>
+              </div>
+              <p className="mt-2 text-xs text-muted">
+                {row.department ?? tc("dash")}
+                {row.job_title ? ` · ${row.job_title}` : ""}
+              </p>
+              <div className="mt-2 flex items-center justify-between gap-2 border-t border-border pt-2">
+                {row.card ? (
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <Badge tone={row.card.status === "ACTIVE" ? (cardInactive ? "neutral" : "success") : "danger"}>
+                      {row.card.status === "ACTIVE"
+                        ? cardInactive
+                          ? ts("cardInactive")
+                          : ts("cardActive")
+                        : ts("cardRevoked")}
+                    </Badge>
+                    <span className="text-xs text-muted">{formatDate(row.card.expires_at, locale)}</span>
+                  </span>
+                ) : (
+                  <span className="text-xs text-muted">{t("noCard")}</span>
+                )}
+                <Link href={`/employees/${row.id}`} className="link text-sm">
+                  {t("detailTitle")}
+                </Link>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

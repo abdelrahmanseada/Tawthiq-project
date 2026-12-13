@@ -154,11 +154,11 @@ export default async function VerifyPage({ params }: { params: Promise<{ token: 
                 ) : null}
               </dl>
 
-              <div className="checked-pulse verify-inset mt-6 px-4 py-3">
+              <div className="verify-inset mt-6 px-4 py-3">
                 <p className="verify-mono text-sm font-semibold text-white">
                   {t("verifiedAt", { datetime: formatDateTime(now, "en", timeZone), city })}
                 </p>
-                <p className="mt-1 text-[11px] text-white/50">{t("freshnessHint")}</p>
+                <p className="mt-1 text-[11px] text-white/70">{t("freshnessHint")}</p>
               </div>
             </div>
           </div>

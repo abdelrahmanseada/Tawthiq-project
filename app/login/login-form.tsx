@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { useTranslations } from "next-intl";
 import { startLoginAction, type LoginState } from "./actions";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -18,6 +18,8 @@ const ERROR_KEYS = {
 export function LoginForm() {
   const t = useTranslations("auth");
   const [state, formAction] = useActionState<LoginState, FormData>(startLoginAction, {});
+  const [showPassword, setShowPassword] = useState(false);
+  const [capsLock, setCapsLock] = useState(false);
 
   return (
     <form action={formAction} className="space-y-4" noValidate>
@@ -37,15 +39,35 @@ export function LoginForm() {
       </Field>
 
       <Field label={t("password")} htmlFor="password">
-        <input
-          id="password"
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          required
-          maxLength={128} className="input"
-          dir="ltr"
-        />
+        <div className="relative">
+          <input
+            id="password"
+            name="password"
+            type={showPassword ? "text" : "password"}
+            autoComplete="current-password"
+            required
+            maxLength={128}
+            className="input pr-24"
+            dir="ltr"
+            onKeyDown={(event) => setCapsLock(event.getModifierState("CapsLock"))}
+            onKeyUp={(event) => setCapsLock(event.getModifierState("CapsLock"))}
+          />
+          <button
+            type="button"
+            aria-pressed={showPassword}
+            aria-controls="password"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => setShowPassword((visible) => !visible)}
+            className="absolute inset-y-0 end-1 my-auto h-9 rounded-control px-2 text-xs font-semibold text-brand hover:bg-surface"
+          >
+            {showPassword ? t("hidePassword") : t("showPassword")}
+          </button>
+        </div>
+        {capsLock ? (
+          <p className="hint text-warning-fg" role="status">
+            {t("capsLockOn")}
+          </p>
+        ) : null}
       </Field>
 
       <SubmitButton className="btn btn-primary w-full" pendingText={t("signingIn")}>

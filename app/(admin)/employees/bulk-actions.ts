@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireActionPermission } from "@/lib/auth/session";
 import {
@@ -14,6 +15,7 @@ import {
 import { writeAuditLog } from "@/lib/audit";
 import { getClientIp } from "@/lib/http";
 import { BULK_EMPLOYEE_LIMIT } from "@/lib/config";
+import { employeeUpdatedHref } from "@/lib/employee-list";
 import { listEmployeeIds } from "@/lib/services/employees";
 
 export async function bulkSetEmployeeStatusAction(formData: FormData): Promise<void> {
@@ -35,6 +37,7 @@ export async function bulkSetEmployeeStatusAction(formData: FormData): Promise<v
     ip: getClientIp(await headers()),
   });
   revalidatePath("/employees");
+  redirect(employeeUpdatedHref(formValue(formData, "returnTo"), result.count));
 }
 
 export async function selectMatchingEmployeeIdsAction(

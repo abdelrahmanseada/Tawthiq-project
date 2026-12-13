@@ -76,6 +76,8 @@ Copy the example environment file and replace every placeholder secret (`AUTH_SE
 cp .env.example .env
 ```
 
+E-mail is optional. Set `SMTP_HOST`, `SMTP_FROM`, and the matching `SMTP_PORT`/`SMTP_SECURE`/`SMTP_USER`/`SMTP_PASS` to enable password-reset links and security notices; leaving them empty keeps every e-mail feature disabled. Owners can confirm delivery with **Settings → Email delivery → Send test email**.
+
 ### 2. Install, Migrate, Seed & Run
 
 ```bash

@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { encryptCardToken } from "../../lib/security/crypto";
-import { ensureE2eAdmin, loginAsAdmin, newCardToken, prisma, sha256, type E2eAdmin } from "./helpers";
+import { ensureE2eAdmin, ensureE2eVerificationCard, loginAsAdmin, prisma, type E2eAdmin } from "./helpers";
 
 const ARABIC = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/u;
 let admin: E2eAdmin;
@@ -25,20 +24,7 @@ test("company pages contain no Arabic text", async ({ page }) => {
 });
 
 test("verify states are English and unknown tokens use card company branding", async ({ page }) => {
-  const employee = await prisma.employee.findFirstOrThrow({
-    where: { company: { slug: "bremer" }, status: "ACTIVE", deleted_at: null },
-  });
-  const token = newCardToken();
-  const card = await prisma.card.create({
-    data: {
-      employee_id: employee.id,
-      token_hash: sha256(token),
-      token_prefix: token.slice(0, 6),
-      token_enc: encryptCardToken(token),
-      status: "ACTIVE",
-      expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-    },
-  });
+  const { cardId, token } = await ensureE2eVerificationCard();
   try {
     await page.goto(`/v/${token}`);
     const validBody = await page.locator("body").innerText();
@@ -51,6 +37,6 @@ test("verify states are English and unknown tokens use card company branding", a
     expect(invalidBody).not.toMatch(ARABIC);
     expect(invalidBody).toContain("Bremer");
   } finally {
-    await prisma.card.delete({ where: { id: card.id } });
+    await prisma.card.delete({ where: { id: cardId } });
   }
 });

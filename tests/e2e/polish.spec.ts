@@ -1,6 +1,74 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { ensureE2eAdmin, loginAsAdmin, prisma } from "./helpers";
+import { confirmInApp, ensureE2eAdmin, loginAsAdmin, prisma } from "./helpers";
+
+test("login password can be revealed without losing focus", async ({ page }) => {
+  await page.goto("/login");
+  const field = page.getByLabel("Password", { exact: true });
+  await expect(field).toHaveAttribute("type", "password");
+  await field.focus();
+  await page.getByRole("button", { name: "Show password" }).click();
+  await expect(field).toHaveAttribute("type", "text");
+  await expect(page.getByRole("button", { name: "Hide password" })).toHaveAttribute("aria-pressed", "true");
+  await expect(field).toBeFocused();
+});
+
+test("sidebar remembers its collapsed state across reloads", async ({ page }) => {
+  const admin = await ensureE2eAdmin();
+  await loginAsAdmin(page, admin);
+  await page.getByRole("button", { name: "Collapse menu" }).click();
+  const expand = page.getByRole("button", { name: "Expand menu" });
+  await expect(expand).toHaveAttribute("aria-expanded", "false");
+  await page.reload();
+  await expect(expand).toHaveAttribute("aria-expanded", "false");
+});
+
+test("employee list sorts by column and reports bulk status updates", async ({ page }) => {
+  const admin = await ensureE2eAdmin();
+  await loginAsAdmin(page, admin);
+  const company = await prisma.company.findUniqueOrThrow({ where: { slug: "bremer" } });
+  const suffix = randomUUID().slice(0, 8);
+  const first = `Aardvark ${suffix}`;
+  const second = `Zebra ${suffix}`;
+  const codes = [`E2E-SORT-A-${suffix}`, `E2E-SORT-Z-${suffix}`];
+  await prisma.employee.createMany({
+    data: [
+      { company_id: company.id, employee_code: codes[0], full_name: first, department: "QA" },
+      { company_id: company.id, employee_code: codes[1], full_name: second, department: "QA" },
+    ],
+  });
+
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/employees?q=${suffix}`);
+    await expect(page.locator("table")).toBeHidden();
+    await expect(page.getByRole("link", { name: first })).toBeVisible();
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`/employees?q=${suffix}&sort=full_name&dir=asc`);
+    const rows = page.locator("tbody tr");
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first()).toContainText(first);
+    await expect(page.getByRole("columnheader").filter({ hasText: "Full name" })).toHaveAttribute(
+      "aria-sort",
+      "ascending",
+    );
+
+    await page.getByRole("link", { name: "Sort by Full name" }).click();
+    await expect(page).toHaveURL(/sort=full_name/);
+    await expect(page).not.toHaveURL(/dir=asc/);
+    await expect(rows.first()).toContainText(second);
+
+    await page.getByLabel("Select all").check();
+    await page.getByRole("button", { name: "Suspend selected" }).click();
+    await confirmInApp(page);
+    await expect(page.getByText("2 employees updated.")).toBeVisible();
+    await expect(rows.first()).toContainText("Suspended");
+    await expect(rows.nth(1)).toContainText("Suspended");
+  } finally {
+    await prisma.employee.deleteMany({ where: { employee_code: { in: codes } } });
+  }
+});
 
 test("account breadcrumbs, roles, sessions and user menu follow the real route", async ({ page }) => {
   const admin = await ensureE2eAdmin();

@@ -66,6 +66,7 @@ export interface AdminShellProps {
   notifications: ShellNotification[];
   breadcrumbLabels: Record<string, string>;
   invalidDomain: boolean;
+  defaultCollapsed: boolean;
   children: React.ReactNode;
 }
 
@@ -76,19 +77,16 @@ export function AdminShell({
   notifications,
   breadcrumbLabels,
   invalidDomain,
+  defaultCollapsed,
   children,
 }: AdminShellProps) {
   const t = useTranslations();
   const pathname = usePathname();
   const breadcrumbs = breadcrumbsForPath(pathname, breadcrumbLabels);
   const router = useRouter();
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(defaultCollapsed);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [search, setSearch] = useState("");
-
-  useEffect(() => {
-    setCollapsed(window.localStorage.getItem("evs:sidebar") === "collapsed");
-  }, []);
 
   useEffect(() => {
     setMobileOpen(false);
@@ -97,7 +95,8 @@ export function AdminShell({
   function toggleCollapsed() {
     setCollapsed((value) => {
       const next = !value;
-      window.localStorage.setItem("evs:sidebar", next ? "collapsed" : "expanded");
+      // Read by the server layout so the sidebar renders in the saved state without a flash.
+      document.cookie = `evs_sidebar=${next ? "collapsed" : "expanded"}; path=/; max-age=31536000; samesite=lax`;
       return next;
     });
   }
