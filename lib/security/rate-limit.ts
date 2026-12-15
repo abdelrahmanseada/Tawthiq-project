@@ -294,3 +294,5 @@ export const PASSWORD_RESET_EMAIL_LIMIT = relaxedTestLimits ? 1_000 : 3;
 export const PASSWORD_RESET_EMAIL_WINDOW_SECONDS = 60 * 60;
 export const PASSWORD_RESET_SUBMIT_IP_LIMIT = relaxedTestLimits ? 1_000 : 20;
 export const PASSWORD_RESET_SUBMIT_IP_WINDOW_SECONDS = 10 * 60;
+export const ADMIN_PASSWORD_RESET_LIMIT = relaxedTestLimits ? 1_000 : 10;
+export const ADMIN_PASSWORD_RESET_WINDOW_SECONDS = 10 * 60;

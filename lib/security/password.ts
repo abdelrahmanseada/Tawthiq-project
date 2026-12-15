@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { hash, verify, type Options } from "@node-rs/argon2";
 
 /**
@@ -29,6 +30,26 @@ const COMMON_PASSWORDS = new Set([
   "changeme1234",
   "administrator1",
 ]);
+
+const TEMP_PASSWORD_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+const TEMP_PASSWORD_DIGITS = "23456789";
+const TEMP_PASSWORD_ALPHABET = TEMP_PASSWORD_LETTERS + TEMP_PASSWORD_DIGITS;
+export const TEMPORARY_PASSWORD_LENGTH = 16;
+
+/** Random temporary password that always passes the policy (letter + digit guaranteed). */
+export function generateTemporaryPassword(): string {
+  const chars = Array.from(
+    { length: TEMPORARY_PASSWORD_LENGTH },
+    () => TEMP_PASSWORD_ALPHABET[randomInt(TEMP_PASSWORD_ALPHABET.length)],
+  );
+  chars[0] = TEMP_PASSWORD_LETTERS[randomInt(TEMP_PASSWORD_LETTERS.length)];
+  chars[1] = TEMP_PASSWORD_DIGITS[randomInt(TEMP_PASSWORD_DIGITS.length)];
+  for (let index = chars.length - 1; index > 0; index -= 1) {
+    const swap = randomInt(index + 1);
+    [chars[index], chars[swap]] = [chars[swap], chars[index]];
+  }
+  return chars.join("");
+}
 
 /** Returns a policy error code, or null when the password is acceptable. */
 export function checkPasswordPolicy(password: string): PasswordPolicyError | null {

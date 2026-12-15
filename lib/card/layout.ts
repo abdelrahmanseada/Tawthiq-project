@@ -28,9 +28,9 @@ export type CardFont = "display" | "body" | "mono";
 
 export const FRONT = {
   name: { x: 4.2, baseline: 6.75, w: 60, minPt: 7, maxPt: 10.4, maxLines: 2, lineHeightFactor: 1.14, trackingEm: -0.02 },
-  title: { x: 4.2, baseline: 10.3, w: 60, minPt: 5, maxPt: 6.9, maxLines: 2, lineHeightFactor: 1.16, trackingEm: -0.01 },
-  accent: { x: 4.2, y: 13.75, w: 17, h: 0.55 },
-  qr: { x: 67.6, y: 36, w: 14, h: 14, quietModules: 0, minModuleMm: 0.28 },
+  title: { x: 4.2, baseline: 10.6, w: 60, minPt: 5.5, maxPt: 7.8, maxLines: 2, lineHeightFactor: 1.16, trackingEm: -0.01 },
+  accent: { x: 4.2, y: 14.05, w: 17, h: 0.55 },
+  qr: { x: 65.6, y: 34, w: 16, h: 16, quietModules: 0, minModuleMm: 0.28 },
   code: { x: 4, baseline: 47, w: 40, pt: 10.2, minPt: 6, trackingEm: 0.14, lineHeightFactor: 1.2 },
 } as const;
 
@@ -249,7 +249,7 @@ export function layoutCard(input: CardTextInput): CardLayout {
         FRONT.title.w,
         titleFit.fontSizePt,
         titleLineHeightPt,
-        "regular",
+        "bold",
         "body",
         FRONT.title.trackingEm,
         CARD_COLORS.white,

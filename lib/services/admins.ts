@@ -1,7 +1,7 @@
 import type { AdminRole } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { writeAuditLog } from "@/lib/audit";
-import { hashPassword } from "@/lib/security/password";
+import { checkPasswordPolicy, generateTemporaryPassword, hashPassword } from "@/lib/security/password";
 import { normalizeUnicode } from "@/lib/text";
 
 export class AdminManagementError extends Error {
@@ -25,6 +25,8 @@ export async function listAdmins(companyId: string) {
       is_active: true,
       totp_enabled: true,
       last_login_at: true,
+      failed_logins: true,
+      locked_until: true,
       created_at: true,
     },
   });
@@ -137,6 +139,106 @@ export async function deactivateAdmin(
     entity: "AdminUser",
     entityId: targetId,
     metadata: { email: target.email, role: target.role },
+    ip,
+  });
+}
+
+export interface ResetAdminPasswordOptions {
+  newPassword?: string;
+  resetTwoFactor?: boolean;
+}
+
+export interface ResetAdminPasswordResult {
+  password: string;
+  generated: boolean;
+  twoFactorReset: boolean;
+}
+
+/**
+ * SUPER_ADMIN action: issue a temporary password that must be changed at next
+ * sign-in. Every session is revoked; the plaintext is returned once to the actor.
+ */
+export async function resetAdminPassword(
+  companyId: string,
+  targetId: string,
+  options: ResetAdminPasswordOptions,
+  actorId: string,
+  ip: string | null,
+): Promise<ResetAdminPasswordResult> {
+  if (targetId === actorId) {
+    throw new AdminManagementError("CANNOT_RESET_SELF", "You cannot reset your own password here");
+  }
+
+  const target = await prisma.adminUser.findFirst({
+    where: { id: targetId, company_id: companyId },
+    select: { id: true, email: true },
+  });
+  if (!target) throw new AdminManagementError("NOT_FOUND", "Administrator not found");
+
+  const generated = !options.newPassword;
+  const password = options.newPassword ?? generateTemporaryPassword();
+  if (checkPasswordPolicy(password)) {
+    throw new AdminManagementError("INVALID_PASSWORD", "The password does not meet the policy");
+  }
+  const passwordHash = await hashPassword(password);
+  const resetTwoFactor = Boolean(options.resetTwoFactor);
+  const now = new Date();
+
+  await prisma.$transaction(async (tx) => {
+    await tx.adminUser.update({
+      where: { id: targetId },
+      data: {
+        password_hash: passwordHash,
+        must_change_password: true,
+        failed_logins: 0,
+        locked_until: null,
+        ...(resetTwoFactor ? { totp_enabled: false, totp_secret: null } : {}),
+      },
+    });
+    await tx.userSession.updateMany({
+      where: { admin_id: targetId, revoked_at: null },
+      data: { revoked_at: now },
+    });
+    if (resetTwoFactor) {
+      await tx.recoveryCode.deleteMany({ where: { admin_id: targetId } });
+    }
+  });
+
+  await writeAuditLog({
+    adminId: actorId,
+    action: "admin.password_reset",
+    entity: "AdminUser",
+    entityId: targetId,
+    metadata: { email: target.email, twoFactorReset: resetTwoFactor, generated },
+    ip,
+  });
+
+  return { password, generated, twoFactorReset: resetTwoFactor };
+}
+
+/** SUPER_ADMIN action: clear failed sign-in counters without changing the password. */
+export async function unlockAdminAccount(
+  companyId: string,
+  targetId: string,
+  actorId: string,
+  ip: string | null,
+): Promise<void> {
+  const target = await prisma.adminUser.findFirst({
+    where: { id: targetId, company_id: companyId },
+    select: { id: true, email: true },
+  });
+  if (!target) throw new AdminManagementError("NOT_FOUND", "Administrator not found");
+
+  await prisma.adminUser.update({
+    where: { id: targetId },
+    data: { failed_logins: 0, locked_until: null },
+  });
+  await writeAuditLog({
+    adminId: actorId,
+    action: "admin.unlocked",
+    entity: "AdminUser",
+    entityId: targetId,
+    metadata: { email: target.email },
     ip,
   });
 }

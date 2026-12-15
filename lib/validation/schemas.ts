@@ -185,6 +185,20 @@ export const updateAdminRoleSchema = z.object({
   role: adminRoleSchema,
 });
 
+export const resetAdminPasswordSchema = z
+  .object({
+    admin_id: z.string().uuid(),
+    mode: z.enum(["generate", "custom"]),
+    new_password: z.string().max(PASSWORD_MAX_LENGTH).optional().default(""),
+  })
+  .superRefine((value, ctx) => {
+    if (value.mode !== "custom") return;
+    const policyError = checkPasswordPolicy(value.new_password);
+    if (policyError) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: policyError, path: ["new_password"] });
+    }
+  });
+
 export const duplicateStrategySchema = z.enum(["SKIP", "UPDATE", "FAIL"]);
 
 export const importConfirmSchema = z.object({

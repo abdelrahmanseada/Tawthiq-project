@@ -205,6 +205,8 @@ const AUDIT_ACTIONS = new Set([
   "admin.created",
   "admin.role_changed",
   "admin.deactivated",
+  "admin.password_reset",
+  "admin.unlocked",
   "admin.2fa_reset",
   "company.settings_updated",
   "company.logo_updated",

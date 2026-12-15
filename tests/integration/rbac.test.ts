@@ -65,7 +65,9 @@ describe.skipIf(!hasDatabase)("RBAC and tenant scoping integration", () => {
     expect(can("ADMIN", "logs.audit")).toBe(false);
     expect(can("SUPER_ADMIN", "logs.audit")).toBe(true);
     expect(() => assertCan("VIEWER", "imports.manage")).toThrow(ForbiddenError);
+    expect(can("SUPER_ADMIN", "admins.manage")).toBe(true);
     expect(() => assertCan("ADMIN", "admins.manage")).toThrow(ForbiddenError);
+    expect(() => assertCan("VIEWER", "admins.manage")).toThrow(ForbiddenError);
   });
 
   it("never returns employees from another company", async () => {

@@ -7,7 +7,8 @@ import { formatDateTime } from "@/lib/format";
 import type { Locale } from "@/lib/locale";
 import { listAdmins } from "@/lib/services/admins";
 import { AdminForm } from "./admin-form";
-import { deactivateAdminAction, updateAdminRoleAction } from "./actions";
+import { ResetPasswordDialog } from "./reset-password-dialog";
+import { deactivateAdminAction, unlockAdminAction, updateAdminRoleAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,7 @@ export default async function AdminsPage({
   const locale = (await getLocale()) as Locale;
   const admins = await listAdmins(admin.companyId);
   const params = await searchParams;
+  const now = Date.now();
 
   return (
     <div>
@@ -39,6 +41,7 @@ export default async function AdminsPage({
         {params.created === "1" ? <Alert tone="success">{t("created")}</Alert> : null}
         {params.updated === "1" ? <Alert tone="success">{t("roleUpdated")}</Alert> : null}
         {params.removed === "1" ? <Alert tone="success">{t("adminDeactivated")}</Alert> : null}
+        {params.unlocked === "1" ? <Alert tone="success">{t("unlocked")}</Alert> : null}
       </div>
 
       <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
@@ -59,6 +62,8 @@ export default async function AdminsPage({
                 <tbody className="divide-y divide-border">
                   {admins.map((entry) => {
                     const isSelf = entry.id === admin.id;
+                    const locked = Boolean(entry.locked_until && entry.locked_until.getTime() > now);
+                    const needsUnlock = locked || entry.failed_logins > 0;
                     return (
                       <tr key={entry.id} className={entry.is_active ? "" : "opacity-60"}>
                         <td className="td">
@@ -66,6 +71,7 @@ export default async function AdminsPage({
                             {entry.name}
                             {isSelf ? <Badge tone="info">{t("self")}</Badge> : null}
                             {!entry.is_active ? <Badge tone="neutral">{tc("inactive")}</Badge> : null}
+                            {locked ? <Badge tone="warning">{t("locked")}</Badge> : null}
                           </div>
                           <p className="text-xs text-muted" dir="ltr">{entry.email}</p>
                         </td>
@@ -91,20 +97,27 @@ export default async function AdminsPage({
                           {entry.last_login_at ? formatDateTime(entry.last_login_at, locale) : t("never")}
                         </td>
                         <td className="td">
-                          {entry.is_active ? (
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              {!isSelf ? (
-                                <ConfirmForm action={deactivateAdminAction} message={t("confirmDeactivate")}>
-                                  <input type="hidden" name="admin_id" value={entry.id} />
-                                  <button type="submit" className="btn btn-danger btn-sm">
-                                    {t("deactivate")}
-                                  </button>
-                                </ConfirmForm>
-                              ) : null}
-                            </div>
-                          ) : (
-                            <span className="text-xs text-muted">{tc("inactive")}</span>
-                          )}
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {!isSelf ? (
+                              <ResetPasswordDialog targetId={entry.id} targetName={entry.name} />
+                            ) : null}
+                            {needsUnlock ? (
+                              <form action={unlockAdminAction}>
+                                <input type="hidden" name="admin_id" value={entry.id} />
+                                <button type="submit" className="btn btn-secondary btn-sm">
+                                  {t("unlock")}
+                                </button>
+                              </form>
+                            ) : null}
+                            {entry.is_active && !isSelf ? (
+                              <ConfirmForm action={deactivateAdminAction} message={t("confirmDeactivate")}>
+                                <input type="hidden" name="admin_id" value={entry.id} />
+                                <button type="submit" className="btn btn-danger btn-sm">
+                                  {t("deactivate")}
+                                </button>
+                              </ConfirmForm>
+                            ) : null}
+                          </div>
                         </td>
                       </tr>
                     );
