@@ -56,6 +56,7 @@ test("employee list sorts by column and reports bulk status updates", async ({ p
 
     await page.getByRole("link", { name: "Sort by Full name" }).click();
     await expect(page).toHaveURL(/sort=full_name/);
+    await expect(page).toHaveURL(/dir=desc/);
     await expect(page).not.toHaveURL(/dir=asc/);
     await expect(rows.first()).toContainText(second);
 
@@ -67,6 +68,48 @@ test("employee list sorts by column and reports bulk status updates", async ({ p
     await expect(rows.nth(1)).toContainText("Suspended");
   } finally {
     await prisma.employee.deleteMany({ where: { employee_code: { in: codes } } });
+  }
+});
+
+test("employee code search is exact and selection survives a new search", async ({ page }) => {
+  const admin = await ensureE2eAdmin();
+  await loginAsAdmin(page, admin);
+  const company = await prisma.company.findUniqueOrThrow({ where: { slug: "bremer" } });
+  const suffix = randomUUID().slice(0, 8);
+  const code = `E2E-EXACT-${suffix}`;
+  const otherCode = `${code}-2`;
+  await prisma.employee.createMany({
+    data: [
+      { company_id: company.id, employee_code: code, full_name: `Exact Match ${suffix}` },
+      { company_id: company.id, employee_code: otherCode, full_name: `Longer Code ${suffix}` },
+    ],
+  });
+
+  try {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`/employees?q=${code}`);
+    const rows = page.locator("tbody tr");
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText(code);
+    await expect(rows.first()).not.toContainText(otherCode);
+
+    await page.getByLabel("Select all").check();
+    await expect(page.getByText("1 selected", { exact: true })).toBeVisible();
+
+    await page.locator("#q").fill(otherCode);
+    await expect(page).toHaveURL(new RegExp(`q=${otherCode}`));
+    await expect(rows).toHaveCount(1);
+    await expect(page.getByText("1 selected", { exact: true })).toBeVisible();
+
+    await page.getByLabel("Select all").check();
+    await expect(page.getByText("2 selected", { exact: true })).toBeVisible();
+
+    await page.getByRole("link", { name: "View selected" }).click();
+    await expect(page).toHaveURL(/ids=/);
+    await expect(rows).toHaveCount(2);
+    await expect(page.getByText("2 selected", { exact: true })).toBeVisible();
+  } finally {
+    await prisma.employee.deleteMany({ where: { employee_code: { in: [code, otherCode] } } });
   }
 });
 

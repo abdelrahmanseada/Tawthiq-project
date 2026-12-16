@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Download, IdCard, Loader2, Printer, ShieldAlert } from "lucide-react";
 import { Badge, EmptyState, cn } from "@/components/ui";
 import { CardPreview } from "@/components/CardPreview";
+import { useStoredSelection } from "@/components/useStoredSelection";
 import type { Locale } from "@/lib/locale";
 import { formatDate } from "@/lib/format";
 
@@ -54,7 +55,7 @@ export function CardsSelector({
   const t = useTranslations("cards");
   const tc = useTranslations("common");
   const ts = useTranslations("statuses");
-  const [selected, setSelected] = useState<string[]>(initialSelected.filter((id) => rows.some((row) => row.id === id)));
+  const [selected, setSelected] = useStoredSelection(`evs:cards-selection:${company.id}`, initialSelected);
   const [mode, setMode] = useState<Mode>("cr80");
   const [downloading, setDownloading] = useState(false);
   const [toast, setToast] = useState<{ kind: "success" | "error"; message: string } | null>(null);

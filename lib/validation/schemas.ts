@@ -216,12 +216,13 @@ export const deleteImportBatchesSchema = z.object({
 
 export const employeeListQuerySchema = z.object({
   q: z.string().trim().max(120).optional().default(""),
+  ids: z.string().trim().max(4000).optional().default(""),
   status: z.union([employeeStatusSchema, z.literal("")]).optional().default(""),
   department: z.string().trim().max(120).optional().default(""),
   page: z.coerce.number().int().min(1).max(100_000).optional().default(1),
   per_page: z.enum(EMPLOYEE_PAGE_SIZES).optional().default("20"),
-  sort: z.enum(["created_at", "full_name", "employee_code", "status"]).optional().default("created_at"),
-  dir: z.enum(["asc", "desc"]).optional().default("desc"),
+  sort: z.enum(["created_at", "full_name", "employee_code", "status"]).optional().default("employee_code"),
+  dir: z.enum(["asc", "desc"]).optional().default("asc"),
   deleted: z.enum(["0", "1"]).optional().default("0"),
   photo: z.enum(["all", "missing"]).optional().default("all"),
 });
@@ -231,6 +232,7 @@ export type EmployeeListQuery = z.infer<typeof employeeListQuerySchema>;
 /** Filters that identify every row matching the current employee list view. */
 export const employeeSelectionQuerySchema = employeeListQuerySchema.pick({
   q: true,
+  ids: true,
   status: true,
   department: true,
   deleted: true,

@@ -6,6 +6,7 @@ import { normalizeUnicode } from "@/lib/text";
 import { createPhotoToken, newId } from "@/lib/security/crypto";
 import { removeStorageFile, storageKey, writeStorageFile } from "@/lib/storage";
 import { addDays, parseIsoDateOnly } from "@/lib/format";
+import { compareEmployeeCodes } from "@/lib/employee-list";
 import type { EmployeeInput, EmployeeListQuery, EmployeeSelectionQuery } from "@/lib/validation/schemas";
 import {
   cardExpiryFromInput,
@@ -85,6 +86,23 @@ function toCardSummary(card: Card | undefined): EmployeeCardSummary | null {
   };
 }
 
+function toEmployeeListItem(row: Employee & { cards: Card[] }): EmployeeListItem {
+  return {
+    id: row.id,
+    employee_code: row.employee_code,
+    full_name: row.full_name,
+    department: row.department,
+    job_title: row.job_title,
+    status: row.status,
+    photo_path: row.photo_path,
+    created_at: row.created_at,
+    deleted_at: row.deleted_at,
+    card: toCardSummary(row.cards[0]),
+  };
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function employeeListWhere(companyId: string, query: EmployeeSelectionQuery): Prisma.EmployeeWhereInput {
   return {
     company_id: companyId,
@@ -92,11 +110,21 @@ function employeeListWhere(companyId: string, query: EmployeeSelectionQuery): Pr
     ...(query.status ? { status: query.status } : {}),
     ...(query.department ? { department: query.department } : {}),
     ...(query.photo === "missing" ? { photo_path: null } : {}),
+    ...(query.ids
+      ? {
+          id: {
+            in: query.ids
+              .split(",")
+              .map((id) => id.trim())
+              .filter((id) => UUID_PATTERN.test(id)),
+          },
+        }
+      : {}),
     ...(query.q
       ? {
           OR: [
             { full_name: { contains: query.q, mode: "insensitive" } },
-            { employee_code: { contains: query.q, mode: "insensitive" } },
+            { employee_code: { equals: query.q, mode: "insensitive" } },
           ],
         }
       : {}),
@@ -104,53 +132,74 @@ function employeeListWhere(companyId: string, query: EmployeeSelectionQuery): Pr
 }
 
 export async function listEmployees(companyId: string, query: EmployeeListQuery): Promise<EmployeeListResult> {
-  const pageSize = Number(query.per_page);
+  // shortcut: "all" loads every matching row without a cap; paginate again if lists grow huge
+  const pageSize = query.per_page === "all" ? null : Number(query.per_page);
   const where = employeeListWhere(companyId, query);
 
-  const orderBy: Prisma.EmployeeOrderByWithRelationInput =
-    query.sort === "full_name"
-      ? { full_name: query.dir }
-      : query.sort === "employee_code"
-        ? { employee_code: query.dir }
+  const departmentsPromise = prisma.employee.findMany({
+    where: { company_id: companyId, deleted_at: null, NOT: { department: null } },
+    select: { department: true },
+    distinct: ["department"],
+    orderBy: { department: "asc" },
+  });
+
+  let rows: EmployeeListItem[];
+  let total: number;
+
+  if (query.sort === "employee_code") {
+    const matches = await prisma.employee.findMany({
+      where,
+      select: { id: true, employee_code: true },
+    });
+    matches.sort((a, b) => {
+      const order = compareEmployeeCodes(a.employee_code, b.employee_code);
+      return query.dir === "asc" ? order : -order;
+    });
+    total = matches.length;
+    const start = pageSize ? (query.page - 1) * pageSize : 0;
+    const pageIds = (pageSize ? matches.slice(start, start + pageSize) : matches).map((row) => row.id);
+    const pageRows = pageIds.length
+      ? await prisma.employee.findMany({
+          where: { id: { in: pageIds } },
+          include: {
+            cards: { orderBy: { issued_at: "desc" }, take: 1 },
+          },
+        })
+      : [];
+    const rowsById = new Map(pageRows.map((row) => [row.id, row]));
+    rows = pageIds
+      .map((id) => rowsById.get(id))
+      .filter((row): row is NonNullable<typeof row> => Boolean(row))
+      .map(toEmployeeListItem);
+  } else {
+    const orderBy: Prisma.EmployeeOrderByWithRelationInput =
+      query.sort === "full_name"
+        ? { full_name: query.dir }
         : query.sort === "status"
           ? { status: query.dir }
           : { created_at: query.dir };
+    const [pageRows, count] = await Promise.all([
+      prisma.employee.findMany({
+        where,
+        orderBy,
+        skip: pageSize ? (query.page - 1) * pageSize : 0,
+        take: pageSize ?? undefined,
+        include: {
+          cards: { orderBy: { issued_at: "desc" }, take: 1 },
+        },
+      }),
+      prisma.employee.count({ where }),
+    ]);
+    rows = pageRows.map(toEmployeeListItem);
+    total = count;
+  }
 
-  const [rows, total, departmentsRaw] = await Promise.all([
-    prisma.employee.findMany({
-      where,
-      orderBy,
-      skip: (query.page - 1) * pageSize,
-      take: pageSize,
-      include: {
-        cards: { orderBy: { issued_at: "desc" }, take: 1 },
-      },
-    }),
-    prisma.employee.count({ where }),
-    prisma.employee.findMany({
-      where: { company_id: companyId, deleted_at: null, NOT: { department: null } },
-      select: { department: true },
-      distinct: ["department"],
-      orderBy: { department: "asc" },
-    }),
-  ]);
-
+  const departmentsRaw = await departmentsPromise;
   return {
-    rows: rows.map((row) => ({
-      id: row.id,
-      employee_code: row.employee_code,
-      full_name: row.full_name,
-      department: row.department,
-      job_title: row.job_title,
-      status: row.status,
-      photo_path: row.photo_path,
-      created_at: row.created_at,
-      deleted_at: row.deleted_at,
-      card: toCardSummary(row.cards[0]),
-    })),
+    rows,
     total,
-    page: query.page,
-    pageCount: Math.max(1, Math.ceil(total / pageSize)),
+    page: pageSize ? query.page : 1,
+    pageCount: pageSize ? Math.max(1, Math.ceil(total / pageSize)) : 1,
     departments: departmentsRaw.map((row) => row.department).filter((value): value is string => Boolean(value)),
   };
 }

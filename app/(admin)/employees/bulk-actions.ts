@@ -15,7 +15,7 @@ import {
 import { writeAuditLog } from "@/lib/audit";
 import { getClientIp } from "@/lib/http";
 import { BULK_EMPLOYEE_LIMIT } from "@/lib/config";
-import { employeeUpdatedHref } from "@/lib/employee-list";
+import { employeeDeletedHref, employeeUpdatedHref } from "@/lib/employee-list";
 import { listEmployeeIds } from "@/lib/services/employees";
 
 export async function bulkSetEmployeeStatusAction(formData: FormData): Promise<void> {
@@ -38,6 +38,27 @@ export async function bulkSetEmployeeStatusAction(formData: FormData): Promise<v
   });
   revalidatePath("/employees");
   redirect(employeeUpdatedHref(formValue(formData, "returnTo"), result.count));
+}
+
+export async function bulkDeleteEmployeesAction(formData: FormData): Promise<void> {
+  const admin = await requireActionPermission("employees.write");
+  const parsed = bulkEmployeeIdsSchema.safeParse({ ids: formData.getAll("ids") });
+  if (!parsed.success) return;
+
+  const result = await prisma.employee.updateMany({
+    where: { id: { in: parsed.data.ids }, company_id: admin.companyId, deleted_at: null },
+    data: { deleted_at: new Date() },
+  });
+
+  await writeAuditLog({
+    adminId: admin.id,
+    action: "employee.deleted",
+    entity: "Employee",
+    metadata: { count: result.count, bulk: true },
+    ip: getClientIp(await headers()),
+  });
+  revalidatePath("/employees");
+  redirect(employeeDeletedHref(formValue(formData, "returnTo"), result.count));
 }
 
 export async function selectMatchingEmployeeIdsAction(

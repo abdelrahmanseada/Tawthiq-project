@@ -11,7 +11,7 @@ export const DEFAULT_TIME_ZONE = "Africa/Cairo";
 export const ALLOWED_SCRIPTS = "latin" as const;
 
 /** Employee list page sizes offered by the UI. */
-export const EMPLOYEE_PAGE_SIZES = ["20", "50", "100"] as const;
+export const EMPLOYEE_PAGE_SIZES = ["20", "50", "100", "all"] as const;
 /** Maximum employees a single bulk action may touch. */
 export const BULK_EMPLOYEE_LIMIT = 100;
 

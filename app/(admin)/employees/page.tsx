@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
-import { Download, Plus, Search, SlidersHorizontal } from "lucide-react";
+import { Download, Plus } from "lucide-react";
 import { Alert, EmptyState, PageHeader, Pagination, SectionCard } from "@/components/ui";
+import { EmployeeFilters } from "@/components/EmployeeFilters";
 import { EmployeesTable } from "@/components/EmployeesTable";
 import { can } from "@/lib/auth/rbac";
 import { requirePermission } from "@/lib/auth/session";
@@ -40,6 +41,8 @@ export default async function EmployeesPage({
   const query = parsed.success ? parsed.data : employeeListQuerySchema.parse({});
   const data = await listEmployees(admin.companyId, query);
   const updatedCount = Number.parseInt(String(params.updated ?? ""), 10);
+  const removedCount = Number.parseInt(String(params.removed ?? ""), 10);
+  const clearedByDelete = Number.isInteger(removedCount) && removedCount >= 0;
   const canWrite = can(admin.role, "employees.write");
   const rows = data.rows;
   const urlCheck = validateVerifyBaseUrl(admin.company.verify_base_url, env.NODE_ENV === "production");
@@ -47,6 +50,7 @@ export default async function EmployeesPage({
 
   const exportQuery = new URLSearchParams();
   if (query.q) exportQuery.set("q", query.q);
+  if (query.ids) exportQuery.set("ids", query.ids);
   if (query.status) exportQuery.set("status", query.status);
   if (query.department) exportQuery.set("department", query.department);
 
@@ -92,62 +96,14 @@ export default async function EmployeesPage({
           <Alert tone="success">{t("bulkUpdated", { count: updatedCount })}</Alert>
         </div>
       ) : null}
+      {clearedByDelete ? (
+        <div className="mb-4">
+          <Alert tone="success">{t("bulkDeleted", { count: removedCount })}</Alert>
+        </div>
+      ) : null}
 
       <SectionCard className="mb-4">
-        <form action="/employees" method="get" className="grid gap-3 md:grid-cols-12">
-          <div className="md:col-span-4">
-            <label className="label" htmlFor="q">
-              {tc("search")}
-            </label>
-            <div className="relative">
-              <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" aria-hidden="true" />
-              <input
-                id="q"
-                name="q"
-                type="search"
-                defaultValue={query.q}
-                placeholder={t("searchPlaceholder")} className="input ps-9"
-              />
-            </div>
-          </div>
-          <div className="md:col-span-2">
-            <label className="label" htmlFor="status-filter">
-              {t("filterStatus")}
-            </label>
-            <select id="status-filter" name="status" defaultValue={query.status} className="input">
-              <option value="">{t("allStatuses")}</option>
-              <option value="ACTIVE">{tc("active")}</option>
-              <option value="SUSPENDED">{t("suspend")}</option>
-              <option value="TERMINATED">{t("terminate")}</option>
-            </select>
-          </div>
-          <div className="md:col-span-2">
-            <label className="label" htmlFor="department-filter">
-              {t("filterDepartment")}
-            </label>
-            <select id="department-filter" name="department" defaultValue={query.department} className="input">
-              <option value="">{t("allDepartments")}</option>
-              {data.departments.map((department) => (
-                <option key={department} value={department}>
-                  {department}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="flex items-end gap-2 md:col-span-4">
-            <button type="submit" className="btn btn-primary flex-1">
-              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-              {tc("apply")}
-            </button>
-            <Link href="/employees" className="btn btn-secondary">
-              {tc("reset")}
-            </Link>
-          </div>
-          {query.deleted === "1" ? <input type="hidden" name="deleted" value="1" /> : null}
-          {query.per_page !== "20" ? <input type="hidden" name="per_page" value={query.per_page} /> : null}
-          {query.sort !== "created_at" ? <input type="hidden" name="sort" value={query.sort} /> : null}
-          {query.dir !== "desc" ? <input type="hidden" name="dir" value={query.dir} /> : null}
-        </form>
+        <EmployeeFilters query={query} departments={data.departments} />
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-3 text-sm text-muted">
           <span>
             {tc("showing")} {formatNumber(data.rows.length, locale)} {tc("of")} {formatNumber(data.total, locale)}{" "}
@@ -164,7 +120,7 @@ export default async function EmployeesPage({
                   query.per_page === size ? "bg-brand-tint font-semibold text-brand" : "hover:text-ink"
                 }`}
               >
-                {size}
+                {size === "all" ? tc("all") : size}
               </Link>
             ))}
           </span>
@@ -198,6 +154,8 @@ export default async function EmployeesPage({
           printingAllowed={printingAllowed}
           total={data.total}
           listParams={query}
+          companyId={admin.companyId}
+          clearSelection={clearedByDelete}
         />
       )}
 
@@ -205,6 +163,7 @@ export default async function EmployeesPage({
         basePath="/employees"
         query={{
           q: query.q,
+          ids: query.ids,
           status: query.status,
           department: query.department,
           deleted: query.deleted,

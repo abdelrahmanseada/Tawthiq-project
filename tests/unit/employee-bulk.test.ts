@@ -13,6 +13,7 @@ describe("employee list page size", () => {
     expect(employeeListQuerySchema.parse({}).per_page).toBe("20");
     expect(employeeListQuerySchema.parse({ per_page: "50" }).per_page).toBe("50");
     expect(employeeListQuerySchema.parse({ per_page: "100" }).per_page).toBe("100");
+    expect(employeeListQuerySchema.parse({ per_page: "all" }).per_page).toBe("all");
   });
 
   it("rejects sizes the UI does not offer", () => {
@@ -37,6 +38,7 @@ describe("bulk employee actions", () => {
   it("keeps the list filters used to select all matching rows", () => {
     expect(employeeSelectionQuerySchema.parse({ q: "Kory", status: "ACTIVE", department: "Administration" })).toEqual({
       q: "Kory",
+      ids: "",
       status: "ACTIVE",
       department: "Administration",
       deleted: "0",

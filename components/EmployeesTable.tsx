@@ -1,12 +1,17 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
+import { useStoredSelection } from "@/components/useStoredSelection";
 import { useTranslations } from "next-intl";
 import { ArrowDown, ArrowUp, ChevronDown, IdCard, Rows3 } from "lucide-react";
 import { Badge, EmptyState, cn } from "@/components/ui";
 import { ConfirmForm } from "@/components/ConfirmForm";
-import { bulkSetEmployeeStatusAction, selectMatchingEmployeeIdsAction } from "@/app/(admin)/employees/bulk-actions";
+import {
+  bulkDeleteEmployeesAction,
+  bulkSetEmployeeStatusAction,
+  selectMatchingEmployeeIdsAction,
+} from "@/app/(admin)/employees/bulk-actions";
 import { BULK_EMPLOYEE_LIMIT } from "@/lib/config";
 import type { EmployeeListItem } from "@/lib/services/employees";
 import type { EmployeeListQuery } from "@/lib/validation/schemas";
@@ -21,6 +26,8 @@ export function EmployeesTable({
   printingAllowed,
   total,
   listParams,
+  companyId,
+  clearSelection = false,
 }: {
   rows: EmployeeListItem[];
   canWrite: boolean;
@@ -28,23 +35,36 @@ export function EmployeesTable({
   printingAllowed: boolean;
   total: number;
   listParams: EmployeeListQuery;
+  companyId: string;
+  clearSelection?: boolean;
 }) {
   const t = useTranslations("employees");
   const tc = useTranslations("common");
   const ts = useTranslations("statuses");
-  const [selected, setSelected] = useState<string[]>([]);
+  const [selected, setSelected] = useStoredSelection(`evs:employees-selection:${companyId}`);
   const [compact, setCompact] = useState(false);
   const [selectingAll, startSelectingAll] = useTransition();
+  useEffect(() => {
+    if (clearSelection) setSelected([]);
+  }, [clearSelection, setSelected]);
 
   const allSelected = rows.length > 0 && rows.every((row) => selected.includes(row.id));
   const tooManySelected = selected.length > BULK_EMPLOYEE_LIMIT;
-  const toggleAll = () => setSelected(allSelected ? [] : rows.map((row) => row.id));
+  const toggleAll = () => {
+    const ids = rows.map((row) => row.id);
+    setSelected((current) =>
+      allSelected
+        ? current.filter((id) => !ids.includes(id))
+        : Array.from(new Set([...current, ...ids])),
+    );
+  };
   const toggle = (id: string) =>
     setSelected((current) => (current.includes(id) ? current.filter((value) => value !== id) : [...current, id]));
   const selectAllMatching = () =>
     startSelectingAll(async () => {
       const { ids } = await selectMatchingEmployeeIdsAction({
         q: listParams.q,
+        ids: listParams.ids,
         status: listParams.status,
         department: listParams.department,
         deleted: listParams.deleted,
@@ -57,7 +77,7 @@ export function EmployeesTable({
     <Link
       href={employeeSortHref(listParams, field)}
       className="inline-flex items-center gap-1 hover:text-ink"
-      aria-label={t("sortBy", { column: label })}
+      aria-label={t("sortByColumn", { column: label })}
     >
       {label}
       {listParams.sort === field ? (
@@ -81,6 +101,14 @@ export function EmployeesTable({
       {canWrite ? (
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <p className="text-sm font-medium text-muted">{t("bulkSelected", { count: selected.length })}</p>
+          {selected.length > 0 ? (
+            <Link
+              href={`/employees?ids=${encodeURIComponent(selected.join(","))}`}
+              className="btn btn-secondary btn-sm"
+            >
+              {t("viewSelected")}
+            </Link>
+          ) : null}
           {tooManySelected ? (
             <p className="text-xs font-semibold text-danger">{t("bulkLimit", { count: BULK_EMPLOYEE_LIMIT })}</p>
           ) : null}
@@ -361,6 +389,24 @@ export function EmployeesTable({
           );
         })}
       </ul>
+
+      {canWrite && selected.length > 0 && listParams.deleted !== "1" ? (
+        <div className="mt-6 flex justify-end">
+          <ConfirmForm action={bulkDeleteEmployeesAction} message={t("bulkConfirmDelete")} className="contents">
+            <input type="hidden" name="returnTo" value={returnTo} />
+            {selected.map((id) => (
+              <input key={id} type="hidden" name="ids" value={id} />
+            ))}
+            <button
+              type="submit"
+              className="text-xs text-subtle underline-offset-2 hover:text-danger hover:underline disabled:pointer-events-none disabled:opacity-50"
+              disabled={tooManySelected}
+            >
+              {t("bulkDelete")}
+            </button>
+          </ConfirmForm>
+        </div>
+      ) : null}
     </div>
   );
 }
