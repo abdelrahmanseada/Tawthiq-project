@@ -27,7 +27,7 @@ export const CARD_COLORS = {
 export type CardFont = "display" | "body" | "mono";
 
 export const FRONT = {
-  name: { x: 4.2, baseline: 6.75, w: 60, minPt: 7, maxPt: 10.4, maxLines: 2, lineHeightFactor: 1.14, trackingEm: -0.02 },
+  name: { x: 4.2, baseline: 6.75, w: 77.4, minPt: 5, maxPt: 10.4, maxLines: 1, lineHeightFactor: 1.14, trackingEm: -0.03 },
   title: { x: 4.2, baseline: 10.6, w: 60, minPt: 5.5, maxPt: 7.8, maxLines: 2, lineHeightFactor: 1.16, trackingEm: -0.01 },
   accent: { x: 4.2, y: 14.05, w: 17, h: 0.55 },
   qr: { x: 65.6, y: 34, w: 16, h: 16, quietModules: 0, minModuleMm: 0.28 },
