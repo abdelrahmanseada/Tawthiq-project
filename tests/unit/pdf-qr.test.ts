@@ -2,7 +2,7 @@ import jsQR from "jsqr";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { renderCardPdf, type RenderCardInput } from "@/lib/pdf/card";
+import { renderCardPdf, renderCardsPdf, type RenderCardInput } from "@/lib/pdf/card";
 import { renderCardsSheet } from "@/lib/pdf/sheet";
 
 const TOKEN = "Zx7Qp2Lm9Rt4Vw8Yb3Nc6Hd1Ks5Jf0Ga";
@@ -65,5 +65,22 @@ describe("card PDF QR", () => {
     const card = await renderCardPdf(input());
     const sheet = await renderCardsSheet([card]);
     expect(await decodePage(sheet, 0, 3)).toBe(`https://verify.example.com/v/${TOKEN}`);
+  });
+
+  it("keeps selection order with one QR per front and none on back pages", async () => {
+    const first = "A".repeat(32);
+    const second = "B".repeat(32);
+    const bytes = await renderCardsPdf([
+      { ...input(), token: first },
+      { ...input(), token: second, employee: { ...input().employee, full_name: "Second Person", employee_code: "NW-0002" } },
+    ]);
+    expect(await decodePage(bytes, 0)).toBe(`https://verify.example.com/v/${first}`);
+    expect(await decodePage(bytes, 1)).toBeNull();
+    expect(await decodePage(bytes, 2)).toBe(`https://verify.example.com/v/${second}`);
+  });
+
+  it("renders no QR for back-only batches", async () => {
+    const bytes = await renderCardsPdf([input()], { side: "back" });
+    expect(await decodePage(bytes, 0)).toBeNull();
   });
 });

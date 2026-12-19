@@ -1,6 +1,7 @@
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
-import { CARD_HEIGHT, CARD_WIDTH, renderCardPdf, type RenderCardInput } from "@/lib/pdf/card";
+import { CARD_HEIGHT, CARD_WIDTH, renderCardPdf, renderCardsPdf, type RenderCardInput } from "@/lib/pdf/card";
+import { CARD_HEIGHT_MM, CARD_WIDTH_MM, MM_TO_PT } from "@/lib/card/layout";
 import { renderCardsSheet } from "@/lib/pdf/sheet";
 import { preparePdfText, shapeArabic } from "@/lib/pdf/arabic";
 import { sanitizePdfText } from "@/lib/pdf/text";
@@ -100,5 +101,42 @@ describe("card PDF rendering", () => {
     const pdf = await PDFDocument.load(sheet);
     expect(pdf.getPageCount()).toBe(2);
     expect(pdf.getTitle()).toBe("Employee ID cards — A4 sheet");
+  });
+});
+
+function batchInput(index: number): RenderCardInput {
+  const base = input();
+  const tokens = ["A".repeat(31) + "1", "A".repeat(31) + "2", "A".repeat(31) + "3"];
+  return {
+    ...base,
+    employee: {
+      ...base.employee,
+      full_name: `Employee ${index}`,
+      employee_code: `NW-000${index}`,
+    },
+    token: tokens[index - 1]!,
+  };
+}
+
+describe("batch card PDF rendering", () => {
+  it.each([
+    ["front", 3],
+    ["back", 3],
+    ["both", 6],
+  ] as const)("renders %s-only batches as one exact-CR80 page per card side", async (side, pageCount) => {
+    const bytes = await renderCardsPdf([batchInput(1), batchInput(2), batchInput(3)], { side });
+    const pdf = await PDFDocument.load(bytes);
+    expect(pdf.getPageCount()).toBe(pageCount);
+    for (const page of pdf.getPages()) {
+      expect(page.getWidth() / MM_TO_PT).toBeCloseTo(CARD_WIDTH_MM, 2);
+      expect(page.getHeight() / MM_TO_PT).toBeCloseTo(CARD_HEIGHT_MM, 2);
+    }
+  });
+
+  it("renders one side for a single card too", async () => {
+    for (const side of ["front", "back"] as const) {
+      const bytes = await renderCardPdf({ ...input(), side });
+      expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1);
+    }
   });
 });

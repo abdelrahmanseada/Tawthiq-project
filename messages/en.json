@@ -364,9 +364,14 @@
     "selectAll": "Select all",
     "clearSelection": "Clear selection",
     "selectedCount": "{count} selected",
+    "cardSide": "Card side",
+    "sideFront": "Front only",
+    "sideBack": "Back only",
+    "sideBoth": "Both",
+    "printDownloadPdf": "Print / Download PDF",
     "outputMode": "Output format",
     "modeCr80": "Card printer (exact CR80)",
-    "modeCr80Hint": "85.6 × 54 mm pages, front and back, no bleed.",
+    "modeCr80Hint": "One card per 85.6 × 54 mm page, no bleed.",
     "modePrint": "Print shop (3 mm bleed)",
     "modePrintHint": "91.6 × 60 mm with bleed and crop marks.",
     "modeA4": "A4 sheet",
@@ -886,6 +891,7 @@
         "bulk_reissued": "Re-issued all legacy cards",
         "bulk_a4_download": "Downloaded A4 card sheets",
         "bulk_zip_download": "Downloaded card ZIP",
+        "bulk_pdf_download": "Downloaded card PDF",
         "test_printed": "Printed a test card"
       },
       "import": {

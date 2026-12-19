@@ -8,6 +8,7 @@ import {
   MM_TO_PT,
   accentTop,
   layoutCard,
+  type CardLayout,
   type TextBlock,
 } from "@/lib/card/layout";
 // MM_TO_PT keeps the exported point dimensions below in sync with the layout.
@@ -19,6 +20,7 @@ export const CARD_WIDTH = CARD_WIDTH_MM * MM_TO_PT;
 export const CARD_HEIGHT = CARD_HEIGHT_MM * MM_TO_PT;
 
 export type CardPrintMode = "cr80" | "print_shop" | "test";
+export type CardSide = "front" | "back" | "both";
 
 export interface CardCompanyData {
   name: string;
@@ -46,6 +48,7 @@ export interface RenderCardInput {
   expiresAt: Date;
   token: string;
   mode?: CardPrintMode;
+  side?: CardSide;
 }
 
 interface PageGeometry {
@@ -206,17 +209,8 @@ function drawRoundedRect(
   });
 }
 
-async function drawFront(
-  pdf: PDFDocument,
-  g: PageGeometry,
-  input: RenderCardInput,
-  fonts: CardFontFamily,
-  testFont: PDFFont,
-  test: boolean,
-  watermarkFont: PDFFont | null,
-) {
-  const page = pdf.addPage([g.pageWidth, g.pageHeight]);
-  const layout = layoutCard({
+function cardLayout(input: RenderCardInput): CardLayout {
+  return layoutCard({
     fullName: input.employee.full_name,
     jobTitle: input.employee.job_title,
     employeeCode: input.employee.employee_code,
@@ -225,6 +219,19 @@ async function drawFront(
     host: input.company.show_verify_host_on_card ? displayVerifyDomain(input.company.verify_base_url) : null,
     showVerifyHostOnCard: input.company.show_verify_host_on_card,
   });
+}
+
+async function drawFront(
+  pdf: PDFDocument,
+  g: PageGeometry,
+  input: RenderCardInput,
+  layout: CardLayout,
+  fonts: CardFontFamily,
+  testFont: PDFFont,
+  test: boolean,
+  watermarkFont: PDFFont | null,
+) {
+  const page = pdf.addPage([g.pageWidth, g.pageHeight]);
   const verifyUrl = buildVerifyUrl(input.company.verify_base_url, input.token);
   const qr = await qrModules(verifyUrl);
   const fit = cardQrFit(qr.size, verifyUrl.length);
@@ -286,22 +293,13 @@ async function drawFront(
 async function drawBack(
   pdf: PDFDocument,
   g: PageGeometry,
-  input: RenderCardInput,
+  layout: CardLayout,
   fonts: CardFontFamily,
   testFont: PDFFont,
   test: boolean,
   watermarkFont: PDFFont | null,
 ) {
   const page = pdf.addPage([g.pageWidth, g.pageHeight]);
-  const layout = layoutCard({
-    fullName: input.employee.full_name,
-    jobTitle: input.employee.job_title,
-    employeeCode: input.employee.employee_code,
-    companyName: input.company.name,
-    validUntil: formatDate(input.expiresAt, "en", input.company.time_zone),
-    host: input.company.show_verify_host_on_card ? displayVerifyDomain(input.company.verify_base_url) : null,
-    showVerifyHostOnCard: input.company.show_verify_host_on_card,
-  });
 
   page.drawRectangle({ x: 0, y: 0, width: g.pageWidth, height: g.pageHeight, color: pdfColor(CARD_COLORS.back) });
 
@@ -339,25 +337,58 @@ function drawCropMarks(page: PDFPage, g: PageGeometry) {
   }
 }
 
-export async function renderCardPdf(input: RenderCardInput): Promise<Uint8Array> {
-  if (input.company.status === "SUSPENDED") throw new Error("Company is suspended");
-  const mode: CardPrintMode = input.mode ?? "cr80";
-  const g = geometry(mode);
+async function createCardPdf(
+  inputs: RenderCardInput[],
+  options: { title: string; subject: string; side?: CardSide },
+): Promise<Uint8Array> {
+  if (inputs.length === 0) throw new Error("At least one card is required");
+  if (inputs.some((input) => input.company.status === "SUSPENDED")) throw new Error("Company is suspended");
+
   const pdf = await PDFDocument.create();
-  pdf.setTitle(`ID card - ${input.employee.full_name}`);
-  pdf.setAuthor(input.company.name);
-  pdf.setSubject("Employee identity card");
+  pdf.setTitle(options.title);
+  pdf.setAuthor(inputs[0]?.company.name ?? "Bremer");
+  pdf.setSubject(options.subject);
   pdf.setCreator("Employee ID system");
   pdf.setProducer("Employee ID system");
   pdf.setCreationDate(new Date());
   pdf.setModificationDate(new Date());
 
   const fonts = await embedPdfFonts(pdf);
-  const watermarkFont = mode === "test" ? await (await import("@/lib/pdf/assets")).embedWatermarkFont(pdf) : null;
+  const needsWatermark = inputs.some((input) => (input.mode ?? "cr80") === "test");
+  const watermarkFont = needsWatermark ? await (await import("@/lib/pdf/assets")).embedWatermarkFont(pdf) : null;
 
-  const test = mode === "test";
-  await drawFront(pdf, g, input, fonts.card, fonts.primary.bold, test, watermarkFont);
-  await drawBack(pdf, g, input, fonts.card, fonts.primary.bold, test, watermarkFont);
+  for (const input of inputs) {
+    const mode: CardPrintMode = input.mode ?? "cr80";
+    const side = options.side ?? input.side ?? "both";
+    const g = geometry(mode);
+    const layout = cardLayout(input);
+    const test = mode === "test";
+    if (side === "front" || side === "both") {
+      await drawFront(pdf, g, input, layout, fonts.card, fonts.primary.bold, test, watermarkFont);
+    }
+    if (side === "back" || side === "both") {
+      await drawBack(pdf, g, layout, fonts.card, fonts.primary.bold, test, watermarkFont);
+    }
+  }
 
   return pdf.save();
+}
+
+export async function renderCardPdf(input: RenderCardInput): Promise<Uint8Array> {
+  return createCardPdf([input], {
+    title: `ID card - ${input.employee.full_name}`,
+    subject: "Employee identity card",
+  });
+}
+
+/** Render a batch as one PDF with fonts embedded once; fronts generate one QR each, backs never do. */
+export async function renderCardsPdf(
+  inputs: RenderCardInput[],
+  options: { side?: CardSide } = {},
+): Promise<Uint8Array> {
+  return createCardPdf(inputs, {
+    title: "Employee ID cards",
+    subject: "Print-ready employee identity cards",
+    side: options.side,
+  });
 }

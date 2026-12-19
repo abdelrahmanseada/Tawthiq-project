@@ -7,6 +7,7 @@ import { Badge, EmptyState, cn } from "@/components/ui";
 import { CardPreview } from "@/components/CardPreview";
 import { useStoredSelection } from "@/components/useStoredSelection";
 import type { Locale } from "@/lib/locale";
+import type { CardSide } from "@/lib/pdf/card";
 import { formatDate } from "@/lib/format";
 
 export interface CardPickerRow {
@@ -57,6 +58,7 @@ export function CardsSelector({
   const ts = useTranslations("statuses");
   const [selected, setSelected] = useStoredSelection(`evs:cards-selection:${company.id}`, initialSelected);
   const [mode, setMode] = useState<Mode>("cr80");
+  const [side, setSide] = useState<CardSide>("both");
   const [downloading, setDownloading] = useState(false);
   const [toast, setToast] = useState<{ kind: "success" | "error"; message: string } | null>(null);
 
@@ -84,7 +86,6 @@ export function CardsSelector({
 
   const blocked = blockers.length > 0;
 
-  const endpoint = mode === "a4" ? "/api/admin/cards/pdf" : "/api/admin/cards/zip";
   const payloadMode = mode === "print_shop" ? "print_shop" : mode === "test" ? "test" : "cr80";
 
   async function downloadCards() {
@@ -94,8 +95,15 @@ export function CardsSelector({
     try {
       const body = new FormData();
       for (const id of selected) body.append("ids", id);
-      body.append("mode", payloadMode);
-      const response = await fetch(endpoint, { method: "POST", body, headers: { Accept: "application/pdf,application/zip" } });
+      if (mode === "a4") {
+        body.append("format", "a4");
+        body.append("mode", payloadMode);
+      } else {
+        body.append("format", "cards");
+        body.append("mode", payloadMode);
+        body.append("side", side);
+      }
+      const response = await fetch("/api/admin/cards/pdf", { method: "POST", body, headers: { Accept: "application/pdf" } });
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
         setToast({ kind: "error", message: payload?.error?.message ?? t("failed") });
@@ -104,7 +112,7 @@ export function CardsSelector({
       const blob = await response.blob();
       const disposition = response.headers.get("content-disposition") ?? "";
       const match = /filename="([^"]+)"/.exec(disposition);
-      const filename = match?.[1] ?? (mode === "a4" ? "employee-cards-a4.pdf" : "employee-cards.zip");
+      const filename = match?.[1] ?? (mode === "a4" ? "employee-cards-a4.pdf" : `cards-${side}.pdf`);
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;
@@ -128,11 +136,16 @@ export function CardsSelector({
     { value: "a4", title: t("modeA4"), description: t("modeA4Hint") },
     { value: "test", title: t("modeTest"), description: t("modeTestHint") },
   ];
+  const sideOptions: Array<{ value: CardSide; label: string }> = [
+    { value: "front", label: t("sideFront") },
+    { value: "back", label: t("sideBack") },
+    { value: "both", label: t("sideBoth") },
+  ];
 
   return (
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
       <div className="min-w-0 space-y-4">
-        <div className="card p-4">
+        <div className="card space-y-3 p-4">
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-sm font-semibold text-ink">{t("selectedCount", { count: selected.length })}</p>
             <button
@@ -145,6 +158,46 @@ export function CardsSelector({
               {t("clearSelection")}
             </button>
           </div>
+          {canWrite ? (
+            <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+              {mode !== "a4" ? (
+                <div className="inline-flex rounded-control border border-border bg-card p-0.5" role="group" aria-label={t("cardSide")}>
+                  {sideOptions.map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      aria-pressed={side === option.value}
+                      onClick={() => setSide(option.value)}
+                      className={cn(
+                        "rounded-[8px] px-3 py-1.5 text-xs font-semibold",
+                        side === option.value ? "bg-brand text-brand-fg" : "text-muted hover:text-ink",
+                      )}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              <button type="button" onClick={downloadCards} className="btn btn-primary" disabled={selected.length === 0 || blocked || downloading}>
+                {downloading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : mode === "a4" ? <Printer className="h-4 w-4" aria-hidden="true" /> : <Download className="h-4 w-4" aria-hidden="true" />}
+                {downloading ? t("generating") : mode === "a4" ? t("downloadA4") : t("printDownloadPdf")}
+              </button>
+              <span className="text-xs text-muted">{t("printHint")}</span>
+            </div>
+          ) : null}
+          {canWrite && blocked ? (
+            <div className="rounded-control border border-warning bg-warning-tint p-3 text-sm text-warning-fg">
+              <p className="flex items-center gap-1.5 font-semibold">
+                <ShieldAlert className="h-4 w-4" aria-hidden="true" />
+                {t("blockedTitle")}
+              </p>
+              <ul className="mt-1 list-disc space-y-0.5 ps-5">
+                {blockers.map((blocker) => (
+                  <li key={blocker}>{blocker}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </div>
 
         <div className="table-wrap">
@@ -218,8 +271,7 @@ export function CardsSelector({
           )}
         </div>
 
-        <div className={cn("card space-y-4 p-4", !canWrite && "hidden")}>
-
+        <div className={cn("card p-4", !canWrite && "hidden")}>
           <fieldset>
             <legend className="mb-2 text-sm font-semibold text-ink">{t("outputMode")}</legend>
             <div className="grid gap-2 sm:grid-cols-2">
@@ -246,28 +298,6 @@ export function CardsSelector({
               ))}
             </div>
           </fieldset>
-
-          {blocked ? (
-            <div className="rounded-control border border-warning bg-warning-tint p-3 text-sm text-warning-fg">
-              <p className="flex items-center gap-1.5 font-semibold">
-                <ShieldAlert className="h-4 w-4" aria-hidden="true" />
-                {t("blockedTitle")}
-              </p>
-              <ul className="mt-1 list-disc space-y-0.5 ps-5">
-                {blockers.map((blocker) => (
-                  <li key={blocker}>{blocker}</li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={downloadCards} className="btn btn-primary" disabled={selected.length === 0 || blocked || downloading}>
-              {downloading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : mode === "a4" ? <Printer className="h-4 w-4" aria-hidden="true" /> : <Download className="h-4 w-4" aria-hidden="true" />}
-              {downloading ? t("generating") : mode === "a4" ? t("downloadA4") : t("downloadZip")}
-            </button>
-            <span className="text-xs text-muted">{t("printHint")}</span>
-          </div>
         </div>
         {toast ? (
           <div

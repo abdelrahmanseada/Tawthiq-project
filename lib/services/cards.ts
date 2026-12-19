@@ -2,7 +2,7 @@ import type { Card, Company, Employee, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { writeAuditLog } from "@/lib/audit";
 import { addDays, cairoEndOfDay, formatIsoDate, parseIsoDateOnly } from "@/lib/format";
-import { renderCardPdf, type CardCompanyData, type CardEmployeeData, type CardPrintMode, type RenderCardInput } from "@/lib/pdf/card";
+import { renderCardPdf, renderCardsPdf, type CardCompanyData, type CardEmployeeData, type CardPrintMode, type CardSide } from "@/lib/pdf/card";
 import { renderCardsSheet } from "@/lib/pdf/sheet";
 import { QrCapacityError, validateVerifyBaseUrl } from "@/lib/qr";
 import {
@@ -328,25 +328,65 @@ export async function reissueLegacyCards(
   return { reissued };
 }
 
+export const MAX_BATCH_PDF_CARDS = 500;
+
 export interface PrintableCard {
   card: Card;
   employee: EmployeeWithCompany;
   bytes: Uint8Array;
 }
 
+interface PrintableCardEntry {
+  card: Card;
+  employee: EmployeeWithCompany;
+  token: string;
+}
+
 /**
  * A verification host that is too long for the card QR is a configuration
  * problem, not a crash: report it as 409 with the fix instead of a bare 500.
  */
-async function renderCardOrExplain(input: RenderCardInput): Promise<Uint8Array> {
+async function renderOrExplain<T>(render: () => Promise<T>): Promise<T> {
   try {
-    return await renderCardPdf(input);
+    return await render();
   } catch (error) {
     if (error instanceof QrCapacityError) {
       throw new CardOperationError("verify_url_too_long", error.message, 409);
     }
     throw error;
   }
+}
+
+async function loadPrintableCardEntries(
+  companyId: string,
+  employeeIds: string[],
+  mode: CardPrintMode,
+): Promise<PrintableCardEntry[]> {
+  const ids = [...new Set(employeeIds)];
+  if (ids.length === 0) return [];
+  const employees = await prisma.employee.findMany({
+    where: { id: { in: ids }, company_id: companyId, deleted_at: null },
+    include: { company: true },
+  });
+  if (employees.length !== ids.length) {
+    throw new CardOperationError("employee_not_found", "One or more employees were not found", 404);
+  }
+  const byId = new Map(employees.map((employee) => [employee.id, employee]));
+  const now = new Date();
+  const entries: PrintableCardEntry[] = [];
+  for (const id of ids) {
+    const employee = byId.get(id)!;
+    const card = await getActiveCard(employee.id);
+    if (!card) throw new CardOperationError("no_card", `No active card for ${employee.employee_code}`, 409);
+    const check = checkCardPrintability({ employee, card, company: employee.company, mode }, now);
+    if (!check.ok) {
+      throw new CardOperationError(check.errors[0] ?? "print_blocked", "Card cannot be printed", 409);
+    }
+    const token = await ensureCardToken(card);
+    if (!token) throw new CardOperationError("card_needs_reissue", "Card must be re-issued", 409);
+    entries.push({ card, employee, token });
+  }
+  return entries;
 }
 
 /** Render printable cards on demand (no PDF artefacts are stored). */
@@ -357,38 +397,61 @@ export async function buildPrintableCards(
   ip: string | null,
   mode: CardPrintMode = "cr80",
 ): Promise<PrintableCard[]> {
-  if (employeeIds.length === 0) return [];
-  const employees = await prisma.employee.findMany({
-    where: { id: { in: employeeIds }, company_id: companyId, deleted_at: null },
-    include: { company: true },
-    orderBy: { full_name: "asc" },
-  });
-  if (employees.length !== employeeIds.length) {
-    throw new CardOperationError("employee_not_found", "One or more employees were not found", 404);
-  }
-
+  const entries = await loadPrintableCardEntries(companyId, employeeIds, mode);
   const result: PrintableCard[] = [];
-  for (const employee of employees) {
-    const card = await getActiveCard(employee.id);
-    if (!card) throw new CardOperationError("no_card", `No active card for ${employee.employee_code}`, 409);
-    const check = checkCardPrintability({ employee, card, company: employee.company, mode }, new Date());
-    if (!check.ok) {
-      throw new CardOperationError(check.errors[0] ?? "print_blocked", "Card cannot be printed", 409);
-    }
-    const token = await ensureCardToken(card);
-    if (!token) throw new CardOperationError("card_needs_reissue", "Card must be re-issued", 409);
-    const bytes = await renderCardOrExplain({
-      company: companyCardData(employee.company),
-      employee: employeeCardData(employee),
-      expiresAt: card.expires_at,
-      token,
-      mode,
-    });
+  for (const { card, employee, token } of entries) {
+    const bytes = await renderOrExplain(() =>
+      renderCardPdf({
+        company: companyCardData(employee.company),
+        employee: employeeCardData(employee),
+        expiresAt: card.expires_at,
+        token,
+        mode,
+      }),
+    );
     result.push({ card, employee, bytes });
   }
   void adminId;
   void ip;
   return result;
+}
+
+/** Render selected cards as one PDF in selection order, with exact CR80 pages. */
+export async function buildCardsPdf(
+  companyId: string,
+  employeeIds: string[],
+  adminId: string,
+  ip: string | null,
+  options: { mode?: CardPrintMode; side?: CardSide } = {},
+): Promise<{ pdf: Uint8Array; count: number; filename: string }> {
+  const mode = options.mode ?? "cr80";
+  const side = options.side ?? "both";
+  if (employeeIds.length > MAX_BATCH_PDF_CARDS) {
+    throw new CardOperationError("too_many", `At most ${MAX_BATCH_PDF_CARDS} cards can be generated at once`, 422);
+  }
+  if (employeeIds.length === 0) throw new CardOperationError("no_selection", "Select at least one employee", 422);
+  const entries = await loadPrintableCardEntries(companyId, employeeIds, mode);
+  const pdf = await renderOrExplain(() =>
+    renderCardsPdf(
+      entries.map(({ card, employee, token }) => ({
+        company: companyCardData(employee.company),
+        employee: employeeCardData(employee),
+        expiresAt: card.expires_at,
+        token,
+        mode,
+        side,
+      })),
+    ),
+  );
+  await writeAuditLog({
+    adminId,
+    action: "card.bulk_pdf_download",
+    entity: "Company",
+    entityId: companyId,
+    metadata: { employees: entries.length, cards: entries.length, mode, side },
+    ip,
+  });
+  return { pdf, count: entries.length, filename: `cards-${side}-${formatIsoDate(new Date())}.pdf` };
 }
 
 export async function buildA4Sheet(
@@ -434,12 +497,14 @@ export async function loadPrintableCard(
   if (!check.ok) throw new CardOperationError(check.errors[0] ?? "print_blocked", "Card cannot be printed", 409);
   const token = await ensureCardToken(card);
   if (!token) throw new CardOperationError("card_needs_reissue", "Card must be re-issued", 409);
-  const bytes = await renderCardOrExplain({
-    company: companyCardData(card.employee.company),
-    employee: employeeCardData(card.employee),
-    expiresAt: card.expires_at,
-    token,
-    mode,
-  });
+  const bytes = await renderOrExplain(() =>
+    renderCardPdf({
+      company: companyCardData(card.employee.company),
+      employee: employeeCardData(card.employee),
+      expiresAt: card.expires_at,
+      token,
+      mode,
+    }),
+  );
   return { card, employee: card.employee, bytes };
 }

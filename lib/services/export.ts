@@ -222,6 +222,7 @@ const AUDIT_ACTIONS = new Set([
   "card.bulk_reissued",
   "card.bulk_a4_download",
   "card.bulk_zip_download",
+  "card.bulk_pdf_download",
   "card.test_printed",
   "import.previewed",
   "import.started",
